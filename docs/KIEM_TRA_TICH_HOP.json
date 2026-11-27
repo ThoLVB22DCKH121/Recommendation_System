@@ -1,0 +1,47 @@
+{
+  "checked_at": "2026-11-28T05:50:35.383979+07:00",
+  "github_repository": "https://github.com/ThoLVB22DCKH121/Recommendation_System",
+  "base_commit": "b01fef7c486aade0f0db59c456cadcb0b72c1619",
+  "remote_main_unchanged": true,
+  "local_branch": "feat/gru4rec-top20",
+  "gru_checkpoint": {
+    "recipe": "base",
+    "seed": 42,
+    "epoch": 6,
+    "history_source": "train_only",
+    "exclude_seen": false
+  },
+  "verified_checks": {
+    "backend_with_real_postgresql": {
+      "passed": 27,
+      "skipped": 0
+    },
+    "standalone_gru_tests": {
+      "passed": 22
+    },
+    "frontend_typescript_vite_build": "passed",
+    "live_lightgcn_returns_20_real_products": "passed",
+    "live_gru_returns_20_real_products": "passed",
+    "live_gru_ranking_matches_original_implementation": "passed",
+    "three_notebook05_prediction_examples_match": "passed",
+    "metrics_top20_match_saved_ranks": "passed",
+    "playwright_e2e": {
+      "status": "blocked_before_test_bodies",
+      "tests": 12,
+      "reason": "Native Chrome failed to launch: SIGABRT/EPERM"
+    },
+    "integrated_browser": "Catalog and product details observed; full five-metric model-page DOM observed",
+    "git_diff_check": "passed"
+  },
+  "limits": [
+    "LightGCN excludes train-seen items while frozen GRU retains them; offline metrics are not yet a matched model comparison.",
+    "Dataset demo profiles are not authenticated user accounts."
+  ],
+  "new_metrics_mean_three_seeds": {
+    "Recall@20": 0.12250960089962014,
+    "NDCG@20": 0.0519857046851205
+  },
+  "model_retrained": false,
+  "source_notebooks_modified_for_top20": true,
+  "pushed_when_checks_ran": false
+}

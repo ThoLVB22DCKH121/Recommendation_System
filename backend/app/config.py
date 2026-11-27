@@ -15,6 +15,11 @@ def recommendation_demo_enabled():
     return os.getenv("RECOMMENDATION_DEMO_ENABLED", "false").lower() == "true"
 
 
+def gru_artifacts():
+    default = Path(__file__).resolve().parents[2] / 'ml/artifacts/gru4rec'
+    return Path(os.getenv('GRU4REC_ARTIFACTS', str(default))).resolve()
+
+
 def database_settings():
     """Return the DSN and options, preserving DATABASE_URL precedence."""
     options = {"connect_timeout": 5,

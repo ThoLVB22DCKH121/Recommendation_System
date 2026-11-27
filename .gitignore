@@ -10,3 +10,6 @@ frontend/playwright-report/
 
 # Raw metadata stays local; it exceeds the remote Git file-size limit.
 ml/metadata/*.jsonl
+ml/metadata/*.jsonl.gz
+.runtime/
+.cache/

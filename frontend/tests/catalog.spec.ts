@@ -1,4 +1,29 @@
 import { test, expect } from '@playwright/test';
+
+test('select GRU and Top 20 while retaining the demo profile', async ({ page }) => {
+  let lastLimit = '';
+  await page.route('**/api/recommendations**', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/demo-settings')) return route.fulfill({ json: { enabled: true } });
+    if (url.pathname.endsWith('/models')) return route.fulfill({ json: { models: [
+      { id: 'lightgcn', name: 'LightGCN' }, { id: 'gru4rec', name: 'GRU4Rec-style' },
+    ] } });
+    if (url.pathname.endsWith('/demo-users')) return route.fulfill({ json: { users: ['known'], total: 1, next_offset: null } });
+    const gru = url.searchParams.get('model') === 'gru4rec';
+    lastLimit = url.searchParams.get('limit') ?? '';
+    return route.fulfill({ json: { items: [product], strategy: gru ? 'gru4rec' : 'popular',
+      reason: gru ? 'known_user' : 'guest', history_length: gru ? 3 : null, seen_policy: gru ? 'keep_seen' : 'not_applicable' } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tài khoản', exact: true }).click();
+  await page.getByRole('button', { name: 'known', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Mô hình gợi ý', exact: true }).selectOption('gru4rec');
+  await expect(page.getByRole('region', { name: 'Khuyến nghị', exact: true })).toContainText('GRU4Rec đọc 3 tương tác');
+  await page.getByRole('combobox', { name: 'Số gợi ý', exact: true }).selectOption('20');
+  await expect.poll(() => lastLimit).toBe('20');
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Mô hình gợi ý', exact: true })).toHaveValue('gru4rec');
+});
 import type { ProductDetail } from '../src/products/api';
 
 const product: ProductDetail = {

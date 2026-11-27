@@ -7,8 +7,11 @@ from backend.app.products.schemas import ProductCard
 
 class RecommendationPage(BaseModel):
     items: list[ProductCard]
-    strategy: Literal["lightgcn", "popular"]
+    strategy: Literal["lightgcn", "gru4rec", "popular"]
     reason: Literal["known_user", "guest", "unknown_user"]
+    selected_model: Literal['lightgcn', 'gru4rec'] = 'lightgcn'
+    history_length: int | None = None
+    seen_policy: Literal['keep_seen', 'exclude_train_seen', 'not_applicable'] = 'not_applicable'
 
 
 class DemoSettings(BaseModel):

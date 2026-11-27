@@ -72,6 +72,33 @@ class RecommendationApiTests(unittest.TestCase):
             self.assertEqual(self.client.get('/api/recommendations/demo-users').status_code, 403)
         for query in ('limit=0', 'limit=51', 'user_id=', 'user_id=a%00b', 'user_id=a%20b'):
             self.assertEqual(self.client.get('/api/recommendations?' + query).status_code, 422)
+        self.assertEqual(self.client.get('/api/recommendations?model=unknown').status_code, 422)
+
+    def test_gru_selection_has_explicit_model_history_and_seen_policy(self):
+        with patch.dict(os.environ, {'RECOMMENDATION_DEMO_ENABLED': 'true'}), patch(
+            'backend.app.recommendations.router.recommend'
+        ) as predictor:
+            predictor.return_value = {'items': [], 'strategy': 'gru4rec', 'reason': 'known_user',
+                                      'selected_model': 'gru4rec', 'history_length': 3,
+                                      'seen_policy': 'keep_seen'}
+            response = self.client.get('/api/recommendations?user_id=known&model=gru4rec&limit=20')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()['strategy'], 'gru4rec')
+            self.assertEqual(response.json()['history_length'], 3)
+            self.assertEqual(predictor.call_args.kwargs['model'], 'gru4rec')
+
+    def test_frozen_gru_report_includes_verified_top20_and_three_seeds(self):
+        response = self.client.get('/api/recommendations/gru-metrics')
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertEqual(result['test_samples'], 94262)
+        self.assertFalse(result['protocol']['exclude_seen'])
+        runs = [row for row in result['runs'] if row['model'] == 'GRU4Rec']
+        self.assertEqual({row['seed'] for row in runs}, {42, 7, 2026})
+        self.assertAlmostEqual(result['summary']['Recall20_mean'],
+                               np.mean([row['Recall@20'] for row in runs]), places=12)
+        self.assertAlmostEqual(result['summary']['NDCG20_mean'],
+                               np.mean([row['NDCG@20'] for row in runs]), places=12)
 
     def test_demo_users_search_pagination_and_validation(self):
         with patch.dict(os.environ, {"RECOMMENDATION_DEMO_ENABLED": "true"}), patch(

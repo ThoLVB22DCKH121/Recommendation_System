@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGamepad, faCompass, faHouse, faSun, faMoon, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons';
+import { faGamepad, faCompass, faHouse, faSun, faMoon, faMagnifyingGlass, faChartSimple } from '@fortawesome/free-solid-svg-icons';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { CatalogPage } from './products/CatalogPage';
 import { HomePage } from './products/HomePage';
 import { ProductDetailPage } from './products/ProductDetailPage';
 import { UserMenu } from './DemoProfile';
+import { ModelPage } from './products/ModelPage';
 
 export function App() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
@@ -25,11 +26,13 @@ export function App() {
     <aside className="store-sidebar"><nav aria-label="Điều hướng chính">
       <NavLink to="/" end><FontAwesomeIcon icon={faHouse} aria-hidden="true" /><span>Trang chủ</span></NavLink>
       <NavLink to="/explore"><FontAwesomeIcon icon={faCompass} aria-hidden="true" /><span>Khám phá</span></NavLink>
+      <NavLink to="/models"><FontAwesomeIcon icon={faChartSimple} aria-hidden="true" /><span>Mô hình</span></NavLink>
     </nav></aside>
     <div className="store-content"><main id="main" className="container"><Routes>
       <Route path="/" element={location.search ? <Navigate replace to={`/explore${location.search}`} /> : <HomePage />} />
       <Route path="/explore" element={<CatalogPage />} />
       <Route path="/products/:asin" element={<ProductDetailPage />} />
+      <Route path="/models" element={<ModelPage />} />
       <Route path="*" element={<div className="status-panel"><h1>Trang không tồn tại</h1><Link to="/">Về trang chủ</Link></div>} />
     </Routes></main>
     <footer className="container site-footer"><p>GameShelf — Khám phá game và phụ kiện.</p><p>Dữ liệu Amazon. Thông tin sản phẩm có thể đã thay đổi.</p></footer></div>

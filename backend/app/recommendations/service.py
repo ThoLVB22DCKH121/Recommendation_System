@@ -7,7 +7,7 @@ from threading import Lock
 import numpy as np
 import pyarrow.parquet as pq
 
-from backend.app.config import recommendation_artifacts
+from backend.app.config import recommendation_artifacts, gru_artifacts
 from backend.app.products.schemas import present_product
 
 
@@ -88,9 +88,26 @@ def get_model():
         return _load_model(recommendation_artifacts())
 
 
-def recommend(connection, user_id, limit):
+@lru_cache(maxsize=1)
+def _load_gru(directory):
+    try:
+        from backend.app.recommendations.gru import GRU4Rec
+        return GRU4Rec(directory)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError) as exc:
+        raise ModelUnavailable('Invalid GRU4Rec bundle') from exc
+
+
+def get_gru_model():
+    with _load_lock:
+        return _load_gru(gru_artifacts())
+
+
+def recommend(connection, user_id, limit, model='lightgcn'):
     """Return up to limit catalog cards in model order, with an explicit strategy."""
-    ranked = get_model().rank(user_id) if user_id else None
+    if model not in ('lightgcn', 'gru4rec'):
+        raise ValueError('Unknown recommendation model')
+    adapter = (get_model() if model == 'lightgcn' else get_gru_model()) if user_id else None
+    ranked = adapter.rank(user_id) if adapter is not None else None
     if ranked is None:
         rows = connection.execute(
             "SELECT * FROM products WHERE main_category = 'Video Games' "
@@ -104,5 +121,9 @@ def recommend(connection, user_id, limit):
             "JOIN products p ON p.parent_asin = r.asin ORDER BY r.position LIMIT %s",
             (ranked, limit),
         ).fetchall()
-        strategy, reason = "lightgcn", "known_user"
-    return {"items": [present_product(row) for row in rows], "strategy": strategy, "reason": reason}
+        strategy, reason = model, "known_user"
+    return {"items": [present_product(row) for row in rows], "strategy": strategy, "reason": reason,
+            'selected_model': model,
+            'history_length': len(adapter.histories[user_id]) if strategy == 'gru4rec' else None,
+            'seen_policy': ('keep_seen' if model == 'gru4rec' else 'exclude_train_seen')
+                           if ranked is not None else 'not_applicable'}

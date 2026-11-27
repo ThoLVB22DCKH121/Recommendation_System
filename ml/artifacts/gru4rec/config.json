@@ -1,0 +1,19 @@
+{
+  "model_name": "GRU4Rec-style",
+  "n_items": 25527,
+  "n_users": 94762,
+  "max_history": 50,
+  "history_source": "train_only",
+  "exclude_seen": false,
+  "seed": 42,
+  "epoch": 6,
+  "source_data_sha256": "3c4e7299a26f3b9c39e4cdc6b563f3fbabbf2570a50a7b026447872c9adfdedc",
+  "history_rule": "last train prefix plus last train target; keep most recent 50; no held-out interactions",
+  "files": {
+    "best_model.pt": "8a73f87c9526073183bd4a3a6584792cf2390f347067259b6258eafe88d13671",
+    "item_mapping.json": "462f5c04210fc04e5359529d9104eb2155f455eb7ab0b362032e9e5da85f6d22",
+    "train_histories.parquet": "5a2b8eda9b837763c213ea92328dcc0406651dcc74f49ae62bffe2f199fcf92f",
+    "final_test_metrics.csv": "265c05ec0b56d850085b8c8164347f6000299c27a6881d671462fb2beca4a3cb",
+    "final_test_summary.csv": "3d6bc18e5b1268530d7dc45fa89f2e809bfa762314accd5d57aa593bd5095dbd"
+  }
+}
