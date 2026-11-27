@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Khám phá game và phụ kiện, xem phiên bản, thông tin sản phẩm và đánh giá." />
+    <title>GameShelf — Khám phá game và phụ kiện</title>
+    <script>
+      try {
+        const saved = localStorage.getItem('gameshelf-theme');
+        document.documentElement.dataset.theme = saved === 'light' || saved === 'dark'
+          ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Hãy bật JavaScript để tìm kiếm và xem sản phẩm.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

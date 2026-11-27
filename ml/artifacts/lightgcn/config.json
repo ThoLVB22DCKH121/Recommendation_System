@@ -1,0 +1,18 @@
+{
+  "category": "Video_Games",
+  "model_name": "LightGCN",
+  "n_users": 94762,
+  "n_items": 25527,
+  "embedding_dim": 128,
+  "n_layers": 3,
+  "metrics": {
+    "test": {
+      "recall@1": 0.012910810553184278,
+      "ndcg@1": 0.012910810553184278,
+      "recall@10": 0.06171558088056176,
+      "ndcg@10": 0.03363932415999097,
+      "recall@20": 0.09088405689653346,
+      "ndcg@20": 0.040966405033912474
+    }
+  }
+}
