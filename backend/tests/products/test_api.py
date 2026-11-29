@@ -8,11 +8,27 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from backend.app.main import app
-from backend.app.database import get_connection
+from backend.migrate_catalog import migrate_catalog
+from backend.app.core.db import get_connection
 from backend.app.products.schemas import present_product
 
 
 class ProductPresentationTests(unittest.TestCase):
+    def test_banner_image_prefers_third_then_second_then_first(self):
+        """Kiểm tra ảnh nền theo thứ tự gốc, không theo ảnh MAIN.
+
+        Đầu vào: metadata có 0–4 ảnh và ảnh thứ ba có URL không hợp lệ.
+        Đầu ra: URL ảnh 3, 2, 1 hoặc None theo ảnh hợp lệ sẵn có.
+        """
+        images = [{'large': f'https://example.com/{i}', 'variant': 'MAIN' if i == 1 else 'OTHER'}
+                  for i in range(1, 5)]
+        for count, expected in ((0, None), (1, 1), (2, 2), (3, 3), (4, 3)):
+            result = present_product({'parent_asin': 'A', 'title': 'Game', 'images': images[:count]})
+            self.assertEqual(result['banner_image_url'], None if expected is None else f'https://example.com/{expected}')
+        images[2] = {'large': 'javascript:invalid'}
+        result = present_product({'parent_asin': 'A', 'title': 'Game', 'images': images})
+        self.assertEqual(result['banner_image_url'], 'https://example.com/2')
+
     def test_main_image_preferred_and_empty_title_falls_back(self):
         result = present_product({"parent_asin": "A", "title": " ", "images": [
             {"variant": "OTHER", "hi_res": "https://example.com/other"},
@@ -40,7 +56,7 @@ class ProductPresentationTests(unittest.TestCase):
 
         app.dependency_overrides[get_connection] = unavailable
         try:
-            with self.assertLogs("backend.app.main", level="ERROR"):
+            with self.assertLogs("backend.app.core.errors", level="ERROR"):
                 with TestClient(app) as client:
                     response = client.get("/api/products")
             self.assertEqual(response.status_code, 503)
@@ -55,10 +71,11 @@ class ProductApiDatabaseTests(unittest.TestCase):
         self.connection = psycopg.connect(os.environ["TEST_DATABASE_URL"],
                                           row_factory=dict_row, connect_timeout=5)
         self.addCleanup(self.connection.close)
-        schema = Path("backend/schema.sql").read_text().replace(
+        schema = (Path(__file__).resolve().parents[2] / "schema.sql").read_text().replace(
             "CREATE TABLE IF NOT EXISTS products", "CREATE TEMP TABLE products"
         )
         self.connection.execute(schema)
+        migrate_catalog(self.connection)
         for asin, title, category, price in (
             ("A", "Game 100%", "Video Games", None),
             ("B", "Game 1000", "Video Games", 12.50),

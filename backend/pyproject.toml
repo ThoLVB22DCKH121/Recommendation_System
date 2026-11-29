@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "recommendation-backend"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "psycopg[binary]==3.2.13",
+    "psycopg-pool>=3.2,<4",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic-settings>=2.6,<3",
+    "python-dotenv>=1,<2",
+    "numpy>=2,<3",
+    "pyarrow>=18,<24",
+]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.27,<1", "pytest>=8,<10"]
+
+[tool.setuptools]
+package-dir = {backend = "."}
+packages = ["backend", "backend.app", "backend.app.core", "backend.app.products", "backend.app.recommendations", "backend.app.home"]
+
+[tool.setuptools.package-data]
+backend = ["schema.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]
+addopts = "-ra --import-mode=importlib"

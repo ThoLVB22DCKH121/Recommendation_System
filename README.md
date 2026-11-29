@@ -7,9 +7,21 @@ Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụ
 
 - Tìm kiếm sản phẩm, lọc danh mục và xem chi tiết.
 - Tự hiển thị khuyến nghị khi vào trang chủ.
+- “Xem thêm gợi ý” mở trang Dành cho bạn, mỗi trang 24 sản phẩm; xem chi tiết rồi quay lại vẫn giữ trang đang xem.
 - Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có tìm kiếm và cuộn.
 - Đổi người dùng hoặc đăng xuất để xem như khách mới.
 - Giao diện sáng/tối, hỗ trợ điện thoại và banner sản phẩm tự chuyển.
+
+Trang chủ có banner top game và tối đa 5 hàng sản phẩm. Các vùng xếp hạng độc lập nên một sản phẩm có thể xuất hiện ở nhiều vùng.
+Khách mới xem các nhóm game và phụ kiện; hồ sơ có lịch sử được ưu tiên nhóm đã
+tương tác trong tập train, kèm hàng Dành cho bạn. “Xem tất cả” mở đúng nhóm.
+Hiệu ứng tương tác nhẹ tự tắt khi bật tùy chọn giảm chuyển động.
+
+Sản phẩm giới thiệu cần từ 4 sao, 20 đánh giá và có URL ảnh. Phân nhóm dựa trên
+`categories`, loại các nhãn mâu thuẫn rõ như sách/phim; metadata gốc không bị sửa.
+Xếp hạng cho khách dùng điểm `(rating × lượt đánh giá + 400) / (lượt đánh giá + 100)`;
+với hồ sơ đã biết, ưu tiên thứ tự LightGCN cho các sản phẩm có trong mô hình.
+API `/api/recommendations/home` trả cả banner và các hàng trong một lần gọi.
 
 ## Luồng sử dụng
 
@@ -37,6 +49,11 @@ train. Đây là hồ sơ demo từ dữ liệu Amazon, chưa phải đăng nh�
 | Dữ liệu sản phẩm | PostgreSQL | Cấu hình trong `compose.yaml` |
 | Mô hình khuyến nghị | LightGCN, NumPy | `ml/artifacts/lightgcn/` |
 
+Backend: `app/core/` chứa settings, pool và lỗi chung; `products/` quản lý catalog;
+`recommendations/` phục vụ LightGCN; `home/` chia riêng router, schema, SQL,
+điều phối và logic chọn hàng. Kiểm thử nằm trong `backend/tests/`, dependency trong
+`backend/pyproject.toml`, cấu hình riêng của máy trong `backend/.env`.
+
 ## Chạy trên máy
 
 Cần có Python, Node.js và Docker Desktop. Chạy các lệnh sau bằng PowerShell
@@ -46,17 +63,18 @@ tại thư mục gốc dự án.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -r backend/requirements.txt
-# Chỉ sao chép nếu chưa có file .env.
-Copy-Item .env.example .env
+.\.venv\Scripts\python -m pip install -e './backend[dev]'
+# Chỉ sao chép nếu chưa có file backend/.env.
+Copy-Item backend/.env.example backend/.env
 ```
 
-Trong `.env`, đặt `POSTGRES_PASSWORD` và đổi `RECOMMENDATION_DEMO_ENABLED=true`
+Trong `backend/.env`, đặt `POSTGRES_PASSWORD` và đổi `RECOMMENDATION_DEMO_ENABLED=true`
 để sử dụng danh sách chọn người dùng. Mở Docker Desktop, rồi chạy:
 
 ```powershell
-docker compose up -d --wait db
-.\.venv\Scripts\python -m uvicorn backend.app.main:app --env-file .env --port 8000
+docker compose --env-file backend/.env up -d --wait db
+.\.venv\Scripts\python -m backend.migrate_catalog
+.\.venv\Scripts\python -m uvicorn backend.app.main:app --port 8000
 ```
 
 **2. Mở terminal khác để chạy giao diện**
@@ -68,6 +86,11 @@ npm.cmd run dev
 ```
 
 Truy cập **http://127.0.0.1:5173**. Tài liệu API: http://127.0.0.1:8000/docs.
+
+Chạy `backend.migrate_catalog` trước API khi nâng cấp database cũ. Lệnh thêm cột
+nhóm/điểm/chất lượng tự tính và index, chạy lại được; không sửa metadata gốc.
+PostgreSQL tự cập nhật các cột này khi sản phẩm thay đổi. Nếu sửa quy tắc phân nhóm,
+cần migration mới để cập nhật biểu thức cột. Đổi `.env` cần khởi động lại API.
 
 **Dữ liệu cần có:** PostgreSQL phải có bảng `products` và dữ liệu sản phẩm.
 Metadata lớn không được lưu trên Git. Hiện thiếu `backend/import_products.py`,
@@ -86,12 +109,11 @@ npm.cmd test
 Tại thư mục gốc:
 
 ```powershell
-.\.venv\Scripts\python -m pip install -r backend/requirements-dev.txt
-.\.venv\Scripts\python -m unittest discover -s tests -v
+.\.venv\Scripts\python -m pytest backend/tests
 ```
 
-Kiểm thử PostgreSQL cần `TEST_DATABASE_URL`. Kiểm thử import hiện bị chặn do
-thiếu file công cụ nhập dữ liệu.
+Kiểm thử PostgreSQL cần `TEST_DATABASE_URL`; dữ liệu thử nằm trong bảng tạm.
+Kiểm thử import được đánh dấu bỏ qua vì hiện thiếu công cụ nhập dữ liệu.
 
 ## Phạm vi demo
 

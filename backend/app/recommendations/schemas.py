@@ -9,6 +9,7 @@ class RecommendationPage(BaseModel):
     items: list[ProductCard]
     strategy: Literal["lightgcn", "popular"]
     reason: Literal["known_user", "guest", "unknown_user"]
+    has_more: bool
 
 
 class DemoSettings(BaseModel):

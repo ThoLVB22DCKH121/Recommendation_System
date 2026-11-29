@@ -1,9 +1,13 @@
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faStar } from '@fortawesome/free-solid-svg-icons';
+import { Star } from 'lucide-react';
 
+/**
+ * Hiển thị điểm và số lượt đánh giá theo định dạng tiếng Việt.
+ * Đầu vào: value: điểm trên thang 5; count: số lượt đánh giá.
+ * Đầu ra: JSX dòng điểm, biểu tượng sao và số đánh giá.
+ */
 export function Rating({ value, count }: { value: number; count: number }) {
   return <p className="rating">
-    <strong><FontAwesomeIcon icon={faStar} aria-hidden="true" /> {value.toLocaleString('vi-VN')} / 5</strong>
+    <strong><Star aria-hidden="true" /> {value.toLocaleString('vi-VN')} / 5</strong>
     <span>({count.toLocaleString('vi-VN')} đánh giá)</span>
   </p>;
 }

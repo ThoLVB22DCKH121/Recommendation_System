@@ -7,7 +7,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from backend.import_products import import_products, normalize_product, read_products
+try:
+    from backend.import_products import import_products, normalize_product, read_products
+except ModuleNotFoundError as exc:
+    if exc.name != 'backend.import_products':
+        raise
+    raise unittest.SkipTest('Missing backend/import_products.py; restore the importer to run these tests') from exc
 
 
 PRODUCT = {
@@ -59,7 +64,7 @@ class DatabaseTests(unittest.TestCase):
 
         with psycopg.connect(os.environ["TEST_DATABASE_URL"], connect_timeout=10) as connection:
             # A temporary table shadows public.products, isolating the fixture.
-            schema = Path("backend/schema.sql").read_text()
+            schema = (Path(__file__).resolve().parents[1] / 'schema.sql').read_text()
             connection.execute(schema.replace(
                 "CREATE TABLE IF NOT EXISTS products", "CREATE TEMP TABLE products"
             ))

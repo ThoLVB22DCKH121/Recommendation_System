@@ -1,16 +1,28 @@
-import { useState, type FormEvent } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGamepad, faCompass, faHouse, faSun, faMoon, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons';
+import { useRef, useState } from 'react';
+import { Classic } from '@theme-toggles/react';
+import '@theme-toggles/react/styles/classic.css';
+import { Gamepad2, Compass, House, Search } from 'lucide-react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { CatalogPage } from './products/CatalogPage';
 import { HomePage } from './products/HomePage';
 import { ProductDetailPage } from './products/ProductDetailPage';
 import { UserMenu } from './DemoProfile';
+import { RecommendationListPage } from './products/RecommendationListPage';
 
+/**
+ * Ghép khung giao diện, tìm kiếm, hồ sơ và các route.
+ * Đầu vào: Không có props; đọc location và theme của document.
+ * Đầu ra: JSX ứng dụng với header, điều hướng ngang, nội dung theo route và footer.
+ */
 export function App() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   const location = useLocation();
-  function selectTheme(next: string) {
+  /**
+   * Áp dụng giao diện sáng hoặc tối.
+   * Đầu vào: next: light hoặc dark từ nút chọn theme.
+   * Đầu ra: void; cập nhật state, thuộc tính document và lưu localStorage nếu khả dụng.
+   */
+  function selectTheme(next: 'light' | 'dark') {
     setTheme(next);
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem('gameshelf-theme', next); } catch { /* Browsing still works when storage is blocked. */ }
@@ -18,17 +30,24 @@ export function App() {
   return <div className="store-shell">
     <a className="skip-link" href="#main">Đến nội dung chính</a>
     <header className="store-header">
-      <Link className="brand" to="/" aria-label="GameShelf"><FontAwesomeIcon icon={faGamepad} aria-hidden="true" /><span className="brand-name">GameShelf</span></Link>
+      <Link className="brand" to="/" aria-label="GameShelf"><span className="brand-mark"><Gamepad2 aria-hidden="true" /></span><span className="brand-name">Game<span>Shelf</span></span></Link>
+      <nav className="primary-nav" aria-label="Điều hướng chính">
+        <NavLink to="/" end><House aria-hidden="true" /><span>Trang chủ</span></NavLink>
+        <NavLink to="/explore"><Compass aria-hidden="true" /><span>Khám phá</span></NavLink>
+      </nav>
       <GlobalSearch key={new URLSearchParams(location.search).get('q') ?? ''} />
-      <div className="account-actions"><div className="theme-switch" role="group" aria-label="Giao diện sáng tối">{[['light', 'Sáng'], ['dark', 'Tối']].map(([value, label]) => <button key={value} title={label} aria-label={label} aria-pressed={theme === value} onClick={() => selectTheme(value)}><FontAwesomeIcon icon={value === 'light' ? faSun : faMoon} aria-hidden="true" /></button>)}</div><UserMenu /></div>
+      <div className="account-actions">
+        <Classic className="theme-toggle" toggled={theme === 'dark'} duration={400}
+          aria-label="Giao diện tối" title={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+          onClick={() => selectTheme(theme === 'dark' ? 'light' : 'dark')} />
+        <UserMenu />
+      </div>
     </header>
-    <aside className="store-sidebar"><nav aria-label="Điều hướng chính">
-      <NavLink to="/" end><FontAwesomeIcon icon={faHouse} aria-hidden="true" /><span>Trang chủ</span></NavLink>
-      <NavLink to="/explore"><FontAwesomeIcon icon={faCompass} aria-hidden="true" /><span>Khám phá</span></NavLink>
-    </nav></aside>
+
     <div className="store-content"><main id="main" className="container"><Routes>
       <Route path="/" element={location.search ? <Navigate replace to={`/explore${location.search}`} /> : <HomePage />} />
       <Route path="/explore" element={<CatalogPage />} />
+      <Route path="/recommendations" element={<RecommendationListPage />} />
       <Route path="/products/:asin" element={<ProductDetailPage />} />
       <Route path="*" element={<div className="status-panel"><h1>Trang không tồn tại</h1><Link to="/">Về trang chủ</Link></div>} />
     </Routes></main>
@@ -36,21 +55,45 @@ export function App() {
   </div>;
 }
 
+/**
+ * Hiển thị tìm kiếm và từ khóa gợi ý khi ô tìm kiếm trống.
+ * Đầu vào: Không có props; lấy từ khóa ban đầu từ URL.
+ * Đầu ra: JSX form điều hướng tới danh mục khi gửi tìm kiếm.
+ */
 function GlobalSearch() {
   const location = useLocation();
   const navigate = useNavigate();
   const q = new URLSearchParams(location.search).get('q') ?? '';
   const [search, setSearch] = useState(q);
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  /**
+   * Chuẩn hóa từ khóa và chuyển tới kết quả tìm kiếm.
+   * Đầu vào: term: từ khóa người dùng nhập hoặc chọn.
+   * Đầu ra: void; giữ bộ lọc khi đang khám phá, xóa trang cũ, đóng gợi ý và cập nhật URL.
+   */
+  function runSearch(term: string) {
     const params = new URLSearchParams(location.pathname === '/explore' ? location.search : '');
-    const value = search.trim().replaceAll('\0', '');
+    const value = term.trim().replaceAll('\0', '');
     if (value) params.set('q', value); else params.delete('q');
     params.delete('page');
+    setSearch(value);
+    setOpen(false);
+    input.current?.blur();
     navigate(`/explore${params.size ? `?${params}` : ''}`);
   }
-  return <form className="global-search" role="search" onSubmit={submit}>
-        <label className="input-with-icon"><span className="sr-only">Tên sản phẩm</span><FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" /><input name="q" type="search" placeholder="Tìm game, tay cầm, phụ kiện…" value={search} maxLength={200} onChange={event => setSearch(event.target.value)} /></label>
-        <button type="submit" aria-label="Tìm kiếm"><FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" /></button>
-      </form>;
+  return <form className="global-search" role="search" onSubmit={event => { event.preventDefault(); runSearch(search); }}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+    onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); input.current?.focus(); } }}>
+    <div className="search-surface">
+      <label className="input-with-icon"><span className="sr-only">Tên sản phẩm</span><Search aria-hidden="true" />
+        <input ref={input} name="q" type="search" autoComplete="off" placeholder="Hôm nay bạn muốn chơi gì?" value={search} maxLength={200}
+          onFocus={() => setOpen(true)} onChange={event => { setSearch(event.target.value); setOpen(true); }} /></label>
+    </div>
+    {open && !search.trim() && <div className="search-suggestions" role="group" aria-label="Gợi ý từ khóa">
+      <p>Bắt đầu khám phá</p>
+      <div>{['Nintendo Switch', 'Mario', 'PlayStation', 'Xbox'].map(term => <button type="button" key={term} onClick={() => runSearch(term)}>{term}</button>)}</div>
+      <span>Tìm theo tên game, máy chơi game hoặc phụ kiện.</span>
+    </div>}
+  </form>;
 }

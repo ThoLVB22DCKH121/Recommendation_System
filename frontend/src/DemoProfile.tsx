@@ -1,6 +1,5 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faUser, faRightFromBracket } from '@fortawesome/free-solid-svg-icons';
+import { UserRound, LogOut } from 'lucide-react';
 import { useResource } from './useResource';
 
 const ProfileContext = createContext<{
@@ -8,11 +7,21 @@ const ProfileContext = createContext<{
   enabled: boolean; loading: boolean; error?: Error; retry: () => void;
 } | null>(null);
 
+/**
+ * Chia sẻ hồ sơ demo và trạng thái cấu hình cho cây React.
+ * Đầu vào: children: các phần tử con; đọc user_id từ sessionStorage.
+ * Đầu ra: JSX Provider chứa userId, selectUser, enabled, loading, error, retry.
+ */
 export function DemoProfileProvider({ children }: { children: ReactNode }) {
   const settings = useResource<{ enabled: boolean }>('/api/recommendations/demo-settings');
   const [userId, setUserId] = useState(() => {
     try { return sessionStorage.getItem('gameshelf-demo-user') || ''; } catch { return ''; }
   });
+  /**
+   * Đổi hồ sơ hoặc đăng xuất trong phiên demo.
+   * Đầu vào: value: user_id; chuỗi rỗng để đăng xuất.
+   * Đầu ra: void; cập nhật React state và sessionStorage nếu bộ nhớ khả dụng.
+   */
   function selectUser(value: string) {
     setUserId(value);
     try {
@@ -25,24 +34,39 @@ export function DemoProfileProvider({ children }: { children: ReactNode }) {
     error: settings.error, retry: settings.retry }}>{children}</ProfileContext.Provider>;
 }
 
+/**
+ * Đọc hồ sơ dùng chung từ context.
+ * Đầu vào: Không có tham số; phải nằm trong DemoProfileProvider.
+ * Đầu ra: Trạng thái hồ sơ và các thao tác; ném Error nếu thiếu Provider.
+ */
 export function useDemoProfile() {
   const profile = useContext(ProfileContext);
   if (!profile) throw new Error('DemoProfileProvider is required');
   return profile;
 }
 
+/**
+ * Hiển thị menu tài khoản và bộ chọn hồ sơ demo.
+ * Đầu vào: Không có props; đọc context hồ sơ.
+ * Đầu ra: JSX nút tài khoản và popover, gồm trạng thái tải/lỗi/khách.
+ */
 export function UserMenu() {
   const profile = useDemoProfile();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  /**
+   * Đóng menu và trả focus về nút tài khoản.
+   * Đầu vào: Không có tham số; dùng refs panel và trigger.
+   * Đầu ra: void; đóng popover và cập nhật focus bàn phím.
+   */
   function close() {
     panel.current?.hidePopover();
     trigger.current?.focus();
   }
   return <>
     <button ref={trigger} className="user-trigger" aria-label="Tài khoản" title={profile.userId ? 'Đổi người dùng' : 'Tài khoản'} popoverTarget="user-panel">
-      <FontAwesomeIcon icon={faUser} aria-hidden="true" />{profile.userId && <span className="user-label">Hồ sơ demo</span>}
+      <UserRound aria-hidden="true" />{profile.userId && <span className="user-label">Hồ sơ demo</span>}
     </button>
     <div ref={panel} id="user-panel" popover="auto" className="user-panel" role="dialog" aria-label="Tài khoản" onToggle={event => setOpen(event.currentTarget.matches(':popover-open'))}>
       <h2>{profile.userId ? 'Hồ sơ đang dùng' : 'Chào bạn'}</h2>
@@ -51,12 +75,17 @@ export function UserMenu() {
           {profile.userId && <p className="demo-user">{profile.userId}</p>}
           <p className="muted">Hồ sơ demo từ dữ liệu Amazon, không phải tài khoản đăng nhập.</p>
           {open && <UserPicker onSelect={value => { profile.selectUser(value); close(); }} current={profile.userId} />}
-          {profile.userId && <button className="logout-button" onClick={() => { profile.selectUser(''); close(); }}><FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" /> Đăng xuất</button>}
+          {profile.userId && <button className="logout-button" onClick={() => { profile.selectUser(''); close(); }}><LogOut aria-hidden="true" /> Đăng xuất</button>}
         </> : <p className="muted">Bạn đang khám phá với tư cách khách.</p>}
     </div>
   </>;
 }
 
+/**
+ * Hiển thị danh sách user_id có tìm kiếm, cuộn và phân trang.
+ * Đầu vào: current: ID đang chọn; onSelect(value): callback nhận ID được chọn.
+ * Đầu ra: JSX bộ chọn; tải tối đa 50 người dùng mỗi trang.
+ */
 function UserPicker({ onSelect, current }: { onSelect: (value: string) => void; current: string }) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');

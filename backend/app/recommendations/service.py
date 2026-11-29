@@ -7,8 +7,9 @@ from threading import Lock
 import numpy as np
 import pyarrow.parquet as pq
 
-from backend.app.config import recommendation_artifacts
+from backend.app.core.config import recommendation_artifacts
 from backend.app.products.schemas import present_product
+from backend.app.recommendations import repository
 
 
 class ModelUnavailable(RuntimeError):
@@ -16,6 +17,11 @@ class ModelUnavailable(RuntimeError):
 
 
 def _mapping(path, index_column, id_column, size):
+    """Đọc ID theo chỉ số embedding, không theo thứ tự hàng Parquet.
+
+    Đầu vào: path: Path Parquet; index_column/id_column: tên cột; size: số hàng embedding.
+    Đầu ra: list[str] ID theo chỉ số 0..size-1; ValueError nếu mapping không hợp lệ hoặc trùng ID.
+    """
     table = pq.read_table(path, columns=[index_column, id_column])
     indices = table[index_column].to_numpy()
     identifiers = table[id_column].to_pylist()
@@ -30,7 +36,11 @@ def _mapping(path, index_column, id_column, size):
 
 class LightGCN:
     def __init__(self, directory):
-        """Read [users, dimensions], [items, dimensions] and train-only CSR history."""
+        """Nạp và kiểm tra embedding, mapping và lịch sử train.
+
+        Đầu vào: directory: Path artifact; embedding user (U, D), item (I, D); train gồm user_idx/item_idx.
+        Đầu ra: Không trả giá trị; khởi tạo ma trận, mapping và lịch sử CSR (seen_items, offsets); báo lỗi dữ liệu không hợp lệ.
+        """
         config = json.loads((directory / "config.json").read_text(encoding="utf-8"))
         if config.get("model_name") != "LightGCN":
             raise ValueError("Expected LightGCN artifacts")
@@ -54,10 +64,10 @@ class LightGCN:
         self.offsets = np.concatenate(([0], np.cumsum(np.bincount(u, minlength=len(self.users)))))
 
     def rank(self, user_id):
-        """Return ranked ASINs, [] if exhausted, or None for an unknown user.
+        """Xếp hạng bằng tích vô hướng, không chuẩn hóa cosine; chỉ loại tương tác train.
 
-        Score = item embedding @ user embedding; no cosine normalization.
-        Never load validation/test interactions or use them as exclusion history.
+        Đầu vào: user_id: ID; dùng vector user (D,) và ma trận item (I, D).
+        Đầu ra: list[str] ASIN giảm dần theo điểm, hòa theo chỉ số item; [] nếu hết, None nếu ID lạ; ModelUnavailable nếu điểm không hữu hạn.
         """
         user = self.user_indices.get(user_id)
         if user is None:
@@ -70,12 +80,29 @@ class LightGCN:
         order = np.argsort(-scores, kind="stable")
         return [self.item_ids[index] for index in order if np.isfinite(scores[index])]
 
+    def seen_asins(self, user_id):
+        """Đổi lịch sử train thành mã sản phẩm; không đọc validation/test.
+
+        Đầu vào: user_id: ID người dùng.
+        Đầu ra: list[str] ASIN không trùng; [] nếu không có người dùng.
+        """
+        user = self.user_indices.get(user_id)
+        if user is None:
+            return []
+        return list(dict.fromkeys(self.item_ids[i] for i in
+                                  self.seen_items[self.offsets[user]:self.offsets[user + 1]]))
+
 
 _load_lock = Lock()
 
 
 @lru_cache(maxsize=1)
 def _load_model(directory):
+    """Nạp và cache bộ artifact gần nhất trong tiến trình.
+
+    Đầu vào: directory: Path thư mục, đồng thời là khóa cache.
+    Đầu ra: LightGCN; chuyển lỗi đọc/kiểm tra dữ liệu thành ModelUnavailable.
+    """
     try:
         return LightGCN(directory)
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -83,26 +110,27 @@ def _load_model(directory):
 
 
 def get_model():
-    """Prevent concurrent first requests from loading duplicate model bundles."""
+    """Lấy mô hình dùng chung, tránh nạp trùng khi request đến đồng thời.
+
+    Đầu vào: Không có tham số; đường dẫn lấy từ cấu hình.
+    Đầu ra: LightGCN đã cache hoặc mới nạp; ModelUnavailable nếu artifact lỗi.
+    """
     with _load_lock:
         return _load_model(recommendation_artifacts())
 
 
-def recommend(connection, user_id, limit):
-    """Return up to limit catalog cards in model order, with an explicit strategy."""
+def recommend(connection, user_id, limit, offset=0):
+    """Ghép metadata trước phân trang để item thiếu metadata không chiếm chỗ.
+
+    Đầu vào: connection: PostgreSQL; user_id: ID hoặc None; limit: số thẻ; offset: số kết quả bỏ qua từ 0.
+    Đầu ra: Dict items, strategy, reason, has_more; khách/ID lạ xếp theo số đánh giá, ID hợp lệ dùng LightGCN.
+    """
     ranked = get_model().rank(user_id) if user_id else None
     if ranked is None:
-        rows = connection.execute(
-            "SELECT * FROM products WHERE main_category = 'Video Games' "
-            "ORDER BY rating_number DESC, parent_asin ASC LIMIT %s", (limit,),
-        ).fetchall()
+        rows = repository.fetch_popular(connection, limit + 1, offset)
         strategy, reason = "popular", "unknown_user" if user_id else "guest"
     else:
-        # Join before LIMIT so absent metadata never consumes a recommendation slot.
-        rows = connection.execute(
-            "SELECT p.* FROM unnest(%s::text[]) WITH ORDINALITY AS r(asin, position) "
-            "JOIN products p ON p.parent_asin = r.asin ORDER BY r.position LIMIT %s",
-            (ranked, limit),
-        ).fetchall()
+        rows = repository.fetch_ranked(connection, ranked, limit + 1, offset)
         strategy, reason = "lightgcn", "known_user"
-    return {"items": [present_product(row) for row in rows], "strategy": strategy, "reason": reason}
+    return {"items": [present_product(row) for row in rows[:limit]], "strategy": strategy,
+            "reason": reason, "has_more": len(rows) > limit}

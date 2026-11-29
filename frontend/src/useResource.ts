@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { getJson } from './products/api';
 
 // Ignore stale responses when filters or routes change while a request is in flight.
+/**
+ * Tải JSON, hủy request cũ khi URL đổi hoặc component bị gỡ.
+ * Đầu vào: url: đường dẫn API; T: kiểu dữ liệu mong đợi.
+ * Đầu ra: data hoặc error và hàm retry(): void để tải lại; dữ liệu cũ không xuất hiện dưới URL mới.
+ */
 export function useResource<T>(url: string) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ url: string; data?: T; error?: Error }>({ url: '' });

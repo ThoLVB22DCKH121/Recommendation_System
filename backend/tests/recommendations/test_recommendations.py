@@ -11,7 +11,8 @@ import pyarrow.parquet as pq
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
-from backend.app.database import get_connection
+from backend.migrate_catalog import migrate_catalog
+from backend.app.core.db import get_connection
 from backend.app.recommendations import service
 
 
@@ -70,7 +71,7 @@ class RecommendationApiTests(unittest.TestCase):
             self.assertFalse(self.client.get('/api/recommendations/demo-settings').json()['enabled'])
             self.assertEqual(self.client.get('/api/recommendations?user_id=known').status_code, 403)
             self.assertEqual(self.client.get('/api/recommendations/demo-users').status_code, 403)
-        for query in ('limit=0', 'limit=51', 'user_id=', 'user_id=a%00b', 'user_id=a%20b'):
+        for query in ('limit=0', 'limit=51', 'page=0', 'page=1000001', 'page=abc', 'user_id=', 'user_id=a%00b', 'user_id=a%20b'):
             self.assertEqual(self.client.get('/api/recommendations?' + query).status_code, 422)
 
     def test_demo_users_search_pagination_and_validation(self):
@@ -104,7 +105,8 @@ class RecommendationDatabaseTests(unittest.TestCase):
         import psycopg
         from psycopg.rows import dict_row
         with psycopg.connect(os.environ['TEST_DATABASE_URL'], row_factory=dict_row) as connection:
-            connection.execute(Path('backend/schema.sql').read_text().replace('CREATE TABLE IF NOT EXISTS products', 'CREATE TEMP TABLE products'))
+            connection.execute((Path(__file__).resolve().parents[2] / 'schema.sql').read_text().replace('CREATE TABLE IF NOT EXISTS products', 'CREATE TEMP TABLE products'))
+            migrate_catalog(connection)
             for asin, category, count in [('B', 'Video Games', 1), ('D', 'Video Games', 10), ('E', 'Books', 100)]:
                 connection.execute(
                     "INSERT INTO products (parent_asin,title,main_category,rating_number,average_rating,"
@@ -117,6 +119,13 @@ class RecommendationDatabaseTests(unittest.TestCase):
                 result = service.recommend(connection, 'known', 2)
                 self.assertEqual([p['parent_asin'] for p in result['items']], ['B', 'D'])
                 self.assertEqual(result['strategy'], 'lightgcn')
+                first = service.recommend(connection, 'known', 1)
+                second = service.recommend(connection, 'known', 1, offset=1)
+                self.assertEqual([p['parent_asin'] for p in first['items']], ['B'])
+                self.assertEqual([p['parent_asin'] for p in second['items']], ['D'])
+                self.assertTrue(first['has_more'])
+                self.assertFalse(second['has_more'])
+                self.assertEqual(service.recommend(connection, 'known', 1, offset=2)['items'], [])
                 loader.reset_mock()
                 result = service.recommend(connection, None, 2)
                 loader.assert_not_called()

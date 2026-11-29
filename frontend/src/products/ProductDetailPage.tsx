@@ -2,19 +2,23 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useResource } from '../useResource';
 import { ApiError, type ProductDetail } from './api';
-import { ProductImage } from './ProductImage';
+import { ProductGallery } from './ProductGallery';
 import { Rating } from './Rating';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronLeft, faStore, faCircleInfo } from '@fortawesome/free-solid-svg-icons';
+import { ChevronLeft, Store, Info, ListChecks, SlidersHorizontal } from 'lucide-react';
+import './detail.css';
 
+/**
+ * Tải chi tiết sản phẩm, giữ đường dẫn quay lại và tiêu đề trình duyệt.
+ * Đầu vào: asin từ route, backTo từ navigation state; không có props.
+ * Đầu ra: JSX trạng thái tải/lỗi hoặc nội dung thật; chỉ cho quay lại các route nội bộ đã biết.
+ */
 export function ProductDetailPage() {
   const { asin = '' } = useParams();
   const location = useLocation();
   const proposedBack = location.state?.backTo;
-  const backTo = typeof proposedBack === 'string' && (proposedBack === '/' || proposedBack.startsWith('/?') || proposedBack === '/explore' || proposedBack.startsWith('/explore?')) ? proposedBack : '/';
+  const backTo = typeof proposedBack === 'string' && (proposedBack === '/' || proposedBack.startsWith('/?') || proposedBack === '/explore' || proposedBack.startsWith('/explore?') || proposedBack === '/recommendations' || proposedBack.startsWith('/recommendations?')) ? proposedBack : '/';
   const { data, error, retry } = useResource<ProductDetail>(`/api/products/${encodeURIComponent(asin)}`);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  useEffect(() => { setSelectedImage(null); window.scrollTo(0, 0); }, [asin]);
+  useEffect(() => { window.scrollTo(0, 0); }, [asin]);
   useEffect(() => {
     document.title = data ? `${data.title} | GameShelf` : 'Chi tiết sản phẩm | GameShelf';
     return () => { document.title = 'GameShelf — Khám phá game và phụ kiện'; };
@@ -22,24 +26,58 @@ export function ProductDetailPage() {
 
   if (error) return <div className="status-panel" role="alert"><h1>{error instanceof ApiError && error.status === 404 ? 'Sản phẩm không tồn tại' : 'Chưa tải được sản phẩm'}</h1><p>{error.message}</p><div className="flex flex-wrap gap-3"><Link className="button" to={backTo}>Về danh sách</Link><button onClick={retry}>Thử lại</button></div></div>;
   if (!data) return <div className="status-panel" role="status">Đang tải chi tiết sản phẩm…</div>;
-  const images = [...new Set([data.image_url, ...data.images.map(image => image.hi_res || image.large || image.thumb)].filter((value): value is string => typeof value === 'string' && /^https?:\/\//.test(value)))];
-  return <>
-    <Link className="back-link" to={backTo}><FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" /> Về danh sách sản phẩm</Link>
+  return <><Link className="back-link" to={backTo}><ChevronLeft aria-hidden="true" /> Về danh sách sản phẩm</Link>
+    <ProductContent key={asin} data={data} />
+  </>;
+}
+
+/**
+ * Trình bày metadata theo nhóm, ẩn các mục không có dữ liệu.
+ * Đầu vào: data là ProductDetail từ API.
+ * Đầu ra: JSX gallery, thông tin chính, mô tả và thông số; trạng thái thu gọn được reset khi đổi ASIN.
+ */
+function ProductContent({ data }: { data: ProductDetail }) {
+  const [expanded, setExpanded] = useState(false);
+  const images = [...new Set([data.image_url, ...data.images.map(image =>
+    [image.hi_res, image.large, image.thumb].find(value => typeof value === 'string' && /^https?:\/\//.test(value)))
+  ].filter((value): value is string => typeof value === 'string' && /^https?:\/\//.test(value)))];
+  const categories = [...new Set(data.categories.filter(value => value.trim()))];
+  const features = data.features.filter(value => value.trim());
+  const description = data.description.filter(value => value.trim()).join('\n\n');
+  const longDescription = description.length > 700;
+  const specs = Object.entries(data.details).filter(([, value]) => value !== null && value !== undefined && value !== '' &&
+    !(Array.isArray(value) && !value.length) && !(typeof value === 'object' && Object.keys(value).length === 0));
+  const summarySpecs = specs.filter(([key]) => /^(platform|brand|manufacturer|rated|operating system)$/i.test(key)).slice(0, 3);
+  return <article className="product-detail">
     <div className="detail-layout">
-      <div className="gallery">
-        <ProductImage src={selectedImage || data.image_url} title={data.title} eager />
-        {images.length > 1 && <div className="thumbnails" aria-label="Ảnh sản phẩm">{images.map((src, i) => <button key={src} aria-label={`Xem ảnh ${i + 1}`} aria-pressed={(selectedImage || data.image_url) === src} onClick={() => setSelectedImage(src)}><ProductImage src={src} title={`Ảnh ${i + 1} của ${data.title}`} /></button>)}</div>}
-      </div>
+      <ProductGallery images={images} title={data.title} />
       <div className="detail-info">
+        {(categories.length > 0 || data.main_category) && <div className="detail-tags">{(categories.length ? categories : [data.main_category!]).map(category => <span key={category}>{category}</span>)}</div>}
         <h1>{data.title}</h1>
-        <p className="muted">{data.categories.join(' / ') || data.main_category || 'Chưa phân loại'}</p>
-        <Rating value={data.average_rating} count={data.rating_number} />
-        {data.store && <p className="store-line"><FontAwesomeIcon icon={faStore} aria-hidden="true" /> Cửa hàng: <strong>{data.store}</strong></p>}
-        <div className="price-note"><h2><FontAwesomeIcon icon={faCircleInfo} aria-hidden="true" /> Thông tin giá</h2><p>{data.price === null ? 'Chưa có thông tin giá.' : `Giá ghi nhận trong nguồn: ${data.price}`}</p>{data.price !== null && <p className="muted text-sm">Nguồn chưa xác định đơn vị tiền tệ. Đây không phải giá bán hiện tại.</p>}</div>
-        {data.features.length > 0 && <section><h2>Đặc điểm nổi bật</h2><ul className="feature-list">{data.features.map((feature, i) => <li key={i}>{feature}</li>)}</ul></section>}
+        {(data.rating_number > 0 || data.store) && <div className="detail-meta">
+          {data.rating_number > 0 && <Rating value={data.average_rating} count={data.rating_number} />}
+          {data.store && <p className="store-line"><Store aria-hidden="true" /><span>Cửa hàng <strong>{data.store}</strong></span></p>}
+        </div>}
+        {summarySpecs.length > 0 && <dl className="detail-facts">{summarySpecs.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>)}</dl>}
+        {features.length > 0 && <section className="detail-highlights" aria-labelledby="highlights-title">
+          <h2 id="highlights-title"><ListChecks aria-hidden="true" /> Điểm nổi bật</h2>
+          <ul>{features.slice(0, 4).map((feature, i) => <li key={i}>{feature}</li>)}</ul>
+          {features.length > 4 && <details><summary>Xem thêm {features.length - 4} đặc điểm</summary><ul>{features.slice(4).map((feature, i) => <li key={i}>{feature}</li>)}</ul></details>}
+        </section>}
+        {data.price !== null && <div className="detail-price"><Info aria-hidden="true" /><div><p>Giá ghi nhận trong nguồn <strong>{data.price}</strong></p><p className="muted">Nguồn chưa xác định đơn vị tiền tệ. Đây không phải giá bán hiện tại.</p></div></div>}
       </div>
     </div>
-    <section className="detail-section"><h2>Mô tả sản phẩm</h2>{data.description.length ? data.description.map((paragraph, i) => <p key={i}>{paragraph}</p>) : <p className="muted">Chưa có mô tả cho sản phẩm này.</p>}</section>
-    {Object.keys(data.details).length > 0 && <section className="detail-section"><h2>Thông tin chi tiết</h2><dl className="specifications">{Object.entries(data.details).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>)}</dl></section>}
-  </>;
+    {(description || specs.length > 0) && <div className="detail-bottom">
+      {description && <section className="detail-panel" aria-labelledby="description-title">
+        <div className="detail-panel-heading"><span className="detail-eyebrow">Tìm hiểu thêm</span><h2 id="description-title">Về sản phẩm này</h2></div>
+        <div id="product-description" className="detail-description">{longDescription && !expanded ? description.slice(0, 700).trimEnd() + '…' : description}</div>
+        {longDescription && <button className="description-toggle" aria-expanded={expanded} aria-controls="product-description" onClick={() => setExpanded(value => !value)}>{expanded ? 'Thu gọn mô tả' : 'Đọc toàn bộ mô tả'}</button>}
+      </section>}
+      {specs.length > 0 && <section className="detail-panel" aria-labelledby="specifications-title">
+        <div className="detail-panel-heading"><span className="detail-eyebrow"><SlidersHorizontal aria-hidden="true" /> Thông số</span><h2 id="specifications-title">Thông tin chi tiết</h2></div>
+        <dl className="specifications">{specs.slice(0, 8).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>)}</dl>
+        {specs.length > 8 && <details className="more-specifications"><summary>Xem thêm {specs.length - 8} thông số</summary><dl className="specifications">{specs.slice(8).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>)}</dl></details>}
+      </section>}
+    </div>}
+  </article>;
 }

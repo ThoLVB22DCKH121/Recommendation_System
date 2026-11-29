@@ -2,18 +2,21 @@
 
 ## Project Structure & Module Organization
 
-- `backend/app/main.py` wires FastAPI, CORS, and shared error handling.
-  `config.py` reads environment settings; `database.py` manages connections.
+- `backend/app/main.py` wires FastAPI, routers, CORS, and pool lifespan.
+  `core/config.py` uses pydantic-settings and `backend/.env`; `core/db.py`
+  manages the PostgreSQL pool; `core/errors.py` owns shared error handlers.
 - `backend/app/products/` groups routes, response schemas, and SQL queries.
-  Add `recommendations/` when implementing recommendation behavior.
+  `recommendations/` serves LightGCN. `home/` separates routes, schemas, SQL
+  repository, orchestration service, pure section builders, and display constants.
 - `frontend/src/products/` holds React catalog and detail views; `App.tsx` wires
   routing and the shell. Shared theme tokens live in `frontend/src/styles.css`.
-- `backend/import_products.py` imports metadata into PostgreSQL using Psycopg;
-  `backend/schema.sql` defines the catalog and `compose.yaml` runs PostgreSQL.
+- `backend/schema.sql` defines the catalog and `compose.yaml` runs PostgreSQL.
+  The importer `backend/import_products.py` is currently missing; its tests skip
+  explicitly until it is restored.
 - `ml/artifacts/lightgcn/` contains saved user/item embeddings (`.npy`), mappings and train/validation/test interactions (`.parquet`), and model configuration and recorded metrics (`config.json`).
 - `ml/metadata/meta_Video_Games.jsonl` contains item metadata. `ml/notebook/` is reserved for notebooks and is currently empty.
-- `tests/products/test_api.py` covers product behavior, including database queries;
-  `tests/test_import_products.py` covers imports.
+- `backend/tests/products/` covers product behavior, including database queries;
+  `backend/tests/home/test_sections.py` tests pure selection without a database.
   Keep backend logic separate from model preparation and evaluation work.
 
 ## Build, Test, and Development Commands
@@ -23,25 +26,27 @@ Run these commands from the repository root in PowerShell:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r backend/requirements.txt
+python -m pip install -e './backend[dev]'
 ```
 
 These create an isolated environment and install backend dependencies. Follow
-`README.md` for database setup and credentials. Run `docker compose up -d --wait db`
-to start PostgreSQL and `python -m backend.import_products` to import the catalog.
-Use `--dry-run` to validate without database writes. Start the API with
-`python -m uvicorn backend.app.main:app --env-file .env`; inspect `/docs`.
+`README.md` for database setup and credentials. Run
+`docker compose --env-file backend/.env up -d --wait db` to start PostgreSQL.
+Run `python -m backend.migrate_catalog` before starting the API to add generated
+catalog columns and their index. Future taxonomy changes need a migration of
+the stored expressions. Settings are cached per process; restart after `.env` edits.
+Start the API with `python -m uvicorn backend.app.main:app`; inspect `/docs`.
 In `frontend/`, run `npm.cmd ci` and `npm.cmd run dev` for the Vite UI on port
 5173. Its `/api` proxy expects FastAPI on port 8000. No training entry point exists.
 
 ## Coding Style & Naming Conventions
 
-For new Python code, use four-space indentation, `snake_case` for modules and functions, `PascalCase` for classes, and `UPPER_SNAKE_CASE` for constants. Keep functions focused and document input/output shapes for embedding and interaction processing. Use descriptive notebook names that indicate their pipeline stage. No formatter or linter is configured yet.
+For new Python code, use four-space indentation, `snake_case` for modules and functions, `PascalCase` for classes, and `UPPER_SNAKE_CASE` for constants. Document each function's purpose, inputs and outputs in Vietnamese, including side effects and embedding shapes where relevant. Keep SQL in repositories and section selection free of I/O. No formatter or linter is configured yet.
 
 ## Testing Guidelines
 
-Install `backend/requirements-dev.txt`, then run
-`python -m unittest discover -s tests -v`. Set `TEST_DATABASE_URL` to include
+Install the `dev` extra from `backend/pyproject.toml`, then run
+`python -m pytest backend/tests`. Set `TEST_DATABASE_URL` to include
 the PostgreSQL integration test; otherwise it skips. No coverage threshold is set.
 Add focused `test_*.py` tests for executable behavior. For recommendation changes,
 verify mapping-to-embedding alignment, vector dimensions, and split separation
