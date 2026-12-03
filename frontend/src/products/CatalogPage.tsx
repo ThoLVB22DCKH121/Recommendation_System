@@ -62,15 +62,14 @@ export function CatalogPage() {
     {categories.error && <p className="notice">Chưa tải được danh mục. <button className="text-button" onClick={categories.retry}>Thử lại danh mục</button></p>}
     <section aria-labelledby="catalog-title" aria-busy={!data && !error}>
       <div className="section-heading flex flex-wrap items-end justify-between gap-4">
-        <div><h2 id="catalog-title">{q ? `Kết quả cho “${q}”` : groupTitles[group] || category || 'Được nhiều người đánh giá'}</h2>
-          <p className="muted">{group ? 'Điểm đánh giá có cân nhắc số lượt đánh giá.' : 'Số lượt đánh giá từ cao đến thấp.'}</p></div>
+        <div><h2 id="catalog-title">{q ? `Kết quả cho “${q}”` : groupTitles[group] || category || 'Danh sách sản phẩm'}</h2></div>
         <p role="status">{data ? `${data.total.toLocaleString('vi-VN')} sản phẩm` : error ? '' : 'Đang tải sản phẩm…'}</p>
       </div>
       {error ? <div className="status-panel" role="alert"><h3>Không thể tải sản phẩm</h3><p>{error.message}</p><button onClick={retry}><RotateCw aria-hidden="true" /> Thử lại</button></div>
-        : !data ? <div className="grid grid-cols-2 gap-6 lg:grid-cols-4" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <div className="skeleton" key={i} />)}</div>
+        : !data ? <div className="grid grid-cols-2 gap-6 md:grid-cols-4 lg:grid-cols-6" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <div className="skeleton" key={i} />)}</div>
         : !data.items.length ? <div className="status-panel"><h3>{data.total ? 'Trang này không có sản phẩm' : 'Chưa tìm thấy sản phẩm phù hợp'}</h3><p>Thử từ khóa khác hoặc bỏ bộ lọc danh mục.</p><button onClick={() => setParams({})}>Xem tất cả sản phẩm</button></div>
         : <>
-          <div className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-4 lg:grid-cols-6">
             {data.items.map(product => <ProductCard key={product.parent_asin} product={product} backTo={backTo} />)}
           </div>
           <nav className="pagination" aria-label="Phân trang">

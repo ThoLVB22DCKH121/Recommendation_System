@@ -14,11 +14,6 @@ class Section(BaseModel):
     items: list[ProductCard]
 
 
-class FeaturedProduct(ProductCard):
-    banner_image_url: str | None = None
-
-
 class HomeResponse(BaseModel):
-    featured: list[FeaturedProduct]
     sections: list[Section]
     reason: Literal["guest", "known_user", "unknown_user"]

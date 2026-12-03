@@ -66,7 +66,7 @@ class DatabaseTests(unittest.TestCase):
             # A temporary table shadows public.products, isolating the fixture.
             schema = (Path(__file__).resolve().parents[1] / 'schema.sql').read_text()
             connection.execute(schema.replace(
-                "CREATE TABLE IF NOT EXISTS products", "CREATE TEMP TABLE products"
+                "CREATE TABLE IF NOT EXISTS", "CREATE TEMP TABLE IF NOT EXISTS"
             ))
             connection.commit()
             with tempfile.TemporaryDirectory() as directory:

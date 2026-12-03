@@ -53,7 +53,7 @@ class LightGCN:
                 raise ValueError("Invalid embedding shape or values")
         users = _mapping(directory / "user_mapping.parquet", "user_idx", "user_id", len(self.users))
         self.user_indices = {user: i for i, user in enumerate(users)}
-        self.item_ids = _mapping(directory / "item_mapping.parquet", "item_idx", "parent_asin", len(self.items))
+        self.parent_asins = _mapping(directory / "item_mapping.parquet", "item_idx", "parent_asin", len(self.items))
         train = pq.read_table(directory / "train_interactions.parquet", columns=["user_idx", "item_idx"])
         u, i = train["user_idx"].to_numpy(), train["item_idx"].to_numpy()
         if (u.dtype.kind not in "iu" or i.dtype.kind not in "iu"
@@ -67,7 +67,7 @@ class LightGCN:
         """Xếp hạng bằng tích vô hướng, không chuẩn hóa cosine; chỉ loại tương tác train.
 
         Đầu vào: user_id: ID; dùng vector user (D,) và ma trận item (I, D).
-        Đầu ra: list[str] ASIN giảm dần theo điểm, hòa theo chỉ số item; [] nếu hết, None nếu ID lạ; ModelUnavailable nếu điểm không hữu hạn.
+        Đầu ra: list[str] parent_asin giảm dần theo điểm, hòa theo chỉ số item; [] nếu hết, None nếu ID lạ; ModelUnavailable nếu điểm không hữu hạn.
         """
         user = self.user_indices.get(user_id)
         if user is None:
@@ -78,18 +78,18 @@ class LightGCN:
         scores[self.seen_items[self.offsets[user]:self.offsets[user + 1]]] = -np.inf
         # Sorting 25k items also provides deterministic ties and catalog backfill.
         order = np.argsort(-scores, kind="stable")
-        return [self.item_ids[index] for index in order if np.isfinite(scores[index])]
+        return [self.parent_asins[index] for index in order if np.isfinite(scores[index])]
 
-    def seen_asins(self, user_id):
+    def seen_parent_asins(self, user_id):
         """Đổi lịch sử train thành mã sản phẩm; không đọc validation/test.
 
         Đầu vào: user_id: ID người dùng.
-        Đầu ra: list[str] ASIN không trùng; [] nếu không có người dùng.
+        Đầu ra: list[str] parent_asin không trùng; [] nếu không có người dùng.
         """
         user = self.user_indices.get(user_id)
         if user is None:
             return []
-        return list(dict.fromkeys(self.item_ids[i] for i in
+        return list(dict.fromkeys(self.parent_asins[i] for i in
                                   self.seen_items[self.offsets[user]:self.offsets[user + 1]]))
 
 
@@ -123,12 +123,11 @@ def recommend(connection, user_id, limit, offset=0):
     """Ghép metadata trước phân trang để item thiếu metadata không chiếm chỗ.
 
     Đầu vào: connection: PostgreSQL; user_id: ID hoặc None; limit: số thẻ; offset: số kết quả bỏ qua từ 0.
-    Đầu ra: Dict items, strategy, reason, has_more; khách/ID lạ xếp theo số đánh giá, ID hợp lệ dùng LightGCN.
+    Đầu ra: Dict items, strategy, reason, has_more; khách/ID lạ trả rỗng, ID hợp lệ dùng LightGCN.
     """
     ranked = get_model().rank(user_id) if user_id else None
     if ranked is None:
-        rows = repository.fetch_popular(connection, limit + 1, offset)
-        strategy, reason = "popular", "unknown_user" if user_id else "guest"
+        return {"items": [], "strategy": None, "reason": "unknown_user" if user_id else "guest", "has_more": False}
     else:
         rows = repository.fetch_ranked(connection, ranked, limit + 1, offset)
         strategy, reason = "lightgcn", "known_user"

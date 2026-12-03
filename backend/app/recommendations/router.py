@@ -1,4 +1,4 @@
-"""Automatic guest recommendations and explicitly enabled dataset-user demos."""
+"""Recommendations for explicitly enabled dataset-user demos."""
 
 import logging
 from typing import Annotated
@@ -34,7 +34,7 @@ def recommendations(
     page: Annotated[int, Query(ge=1, le=1000000)] = 1,
     user_id: Annotated[str | None, Query(min_length=1, max_length=100, pattern=r"^[^\s\x00]+$")] = None,
 ):
-    """Cấp một trang khuyến nghị cá nhân hoặc phổ biến.
+    """Cấp một trang khuyến nghị cá nhân; khách chưa có hồ sơ nhận danh sách rỗng.
 
     Đầu vào: response, connection; limit: số item/trang; page: trang từ 1; user_id: ID demo tùy chọn.
     Đầu ra: Dict items, strategy, reason, has_more; HTTP 403 nếu tắt demo, 503 nếu mô hình lỗi.
@@ -52,20 +52,18 @@ def recommendations(
 @router.get("/demo-users", response_model=DemoUsers)
 def demo_users(
     response: Response,
-    q: Annotated[str, Query(max_length=100, pattern=r"^[^\x00]*$")] = "",
     offset: Annotated[int, Query(ge=0, le=1000000)] = 0,
 ):
-    """Tìm người dùng trong mapping để chọn hồ sơ demo.
+    """Lấy danh sách người dùng trong mapping để chọn hồ sơ demo.
 
-    Đầu vào: response: HTTP; q: chuỗi tìm user_id; offset: vị trí bắt đầu từ 0.
+    Đầu vào: response: HTTP; offset: vị trí bắt đầu từ 0.
     Đầu ra: Dict users tối đa 50 ID, total, next_offset (None nếu hết); HTTP 403/503 nếu demo tắt/mô hình lỗi.
     """
     if not recommendation_demo_enabled():
         raise HTTPException(status_code=403, detail="Dataset-user demo is disabled")
     response.headers["Cache-Control"] = "no-store"
     try:
-        term = q.strip().casefold()
-        users = [user for user in get_model().user_indices if term in user.casefold()]
+        users = list(get_model().user_indices)
     except ModelUnavailable:
         logger.exception("Demo user list unavailable")
         raise HTTPException(status_code=503, detail="Recommendation model unavailable") from None

@@ -4,21 +4,22 @@ import { useResource } from '../useResource';
 import { ApiError, type ProductDetail } from './api';
 import { ProductGallery } from './ProductGallery';
 import { Rating } from './Rating';
+import { formatPrice } from './price';
 import { ChevronLeft, Store, Info, ListChecks, SlidersHorizontal } from 'lucide-react';
 import './detail.css';
 
 /**
  * Tải chi tiết sản phẩm, giữ đường dẫn quay lại và tiêu đề trình duyệt.
- * Đầu vào: asin từ route, backTo từ navigation state; không có props.
+ * Đầu vào: parent_asin từ route, backTo từ navigation state; không có props.
  * Đầu ra: JSX trạng thái tải/lỗi hoặc nội dung thật; chỉ cho quay lại các route nội bộ đã biết.
  */
 export function ProductDetailPage() {
-  const { asin = '' } = useParams();
+  const { parent_asin = '' } = useParams();
   const location = useLocation();
   const proposedBack = location.state?.backTo;
   const backTo = typeof proposedBack === 'string' && (proposedBack === '/' || proposedBack.startsWith('/?') || proposedBack === '/explore' || proposedBack.startsWith('/explore?') || proposedBack === '/recommendations' || proposedBack.startsWith('/recommendations?')) ? proposedBack : '/';
-  const { data, error, retry } = useResource<ProductDetail>(`/api/products/${encodeURIComponent(asin)}`);
-  useEffect(() => { window.scrollTo(0, 0); }, [asin]);
+  const { data, error, retry } = useResource<ProductDetail>(`/api/products/${encodeURIComponent(parent_asin)}`);
+  useEffect(() => { window.scrollTo(0, 0); }, [parent_asin]);
   useEffect(() => {
     document.title = data ? `${data.title} | GameShelf` : 'Chi tiết sản phẩm | GameShelf';
     return () => { document.title = 'GameShelf — Khám phá game và phụ kiện'; };
@@ -27,17 +28,18 @@ export function ProductDetailPage() {
   if (error) return <div className="status-panel" role="alert"><h1>{error instanceof ApiError && error.status === 404 ? 'Sản phẩm không tồn tại' : 'Chưa tải được sản phẩm'}</h1><p>{error.message}</p><div className="flex flex-wrap gap-3"><Link className="button" to={backTo}>Về danh sách</Link><button onClick={retry}>Thử lại</button></div></div>;
   if (!data) return <div className="status-panel" role="status">Đang tải chi tiết sản phẩm…</div>;
   return <><Link className="back-link" to={backTo}><ChevronLeft aria-hidden="true" /> Về danh sách sản phẩm</Link>
-    <ProductContent key={asin} data={data} />
+    <ProductContent key={parent_asin} data={data} />
   </>;
 }
 
 /**
  * Trình bày metadata theo nhóm, ẩn các mục không có dữ liệu.
  * Đầu vào: data là ProductDetail từ API.
- * Đầu ra: JSX gallery, thông tin chính, mô tả và thông số; trạng thái thu gọn được reset khi đổi ASIN.
+ * Đầu ra: JSX gallery, thông tin chính, mô tả và thông số; trạng thái thu gọn được reset khi đổi parent_asin.
  */
 function ProductContent({ data }: { data: ProductDetail }) {
   const [expanded, setExpanded] = useState(false);
+  const price = formatPrice(data.price);
   const images = [...new Set([data.image_url, ...data.images.map(image =>
     [image.hi_res, image.large, image.thumb].find(value => typeof value === 'string' && /^https?:\/\//.test(value)))
   ].filter((value): value is string => typeof value === 'string' && /^https?:\/\//.test(value)))];
@@ -64,7 +66,7 @@ function ProductContent({ data }: { data: ProductDetail }) {
           <ul>{features.slice(0, 4).map((feature, i) => <li key={i}>{feature}</li>)}</ul>
           {features.length > 4 && <details><summary>Xem thêm {features.length - 4} đặc điểm</summary><ul>{features.slice(4).map((feature, i) => <li key={i}>{feature}</li>)}</ul></details>}
         </section>}
-        {data.price !== null && <div className="detail-price"><Info aria-hidden="true" /><div><p>Giá ghi nhận trong nguồn <strong>{data.price}</strong></p><p className="muted">Nguồn chưa xác định đơn vị tiền tệ. Đây không phải giá bán hiện tại.</p></div></div>}
+        {price !== null && <div className="detail-price"><Info aria-hidden="true" /><div><p>Giá ghi nhận trong nguồn <strong>{price} USD</strong></p><p className="muted">Giá từ dữ liệu Amazon, có thể đã thay đổi.</p></div></div>}
       </div>
     </div>
     {(description || specs.length > 0) && <div className="detail-bottom">

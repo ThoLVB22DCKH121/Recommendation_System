@@ -48,7 +48,7 @@ export function App() {
       <Route path="/" element={location.search ? <Navigate replace to={`/explore${location.search}`} /> : <HomePage />} />
       <Route path="/explore" element={<CatalogPage />} />
       <Route path="/recommendations" element={<RecommendationListPage />} />
-      <Route path="/products/:asin" element={<ProductDetailPage />} />
+      <Route path="/products/:parent_asin" element={<ProductDetailPage />} />
       <Route path="*" element={<div className="status-panel"><h1>Trang không tồn tại</h1><Link to="/">Về trang chủ</Link></div>} />
     </Routes></main>
     <footer className="container site-footer"><p>GameShelf — Khám phá game và phụ kiện.</p><p>Dữ liệu Amazon. Thông tin sản phẩm có thể đã thay đổi.</p></footer></div>

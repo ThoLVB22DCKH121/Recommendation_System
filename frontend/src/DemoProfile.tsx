@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
-import { UserRound, LogOut } from 'lucide-react';
+import { UserRound } from 'lucide-react';
 import { useResource } from './useResource';
 
 const ProfileContext = createContext<{
@@ -18,15 +18,14 @@ export function DemoProfileProvider({ children }: { children: ReactNode }) {
     try { return sessionStorage.getItem('gameshelf-demo-user') || ''; } catch { return ''; }
   });
   /**
-   * Đổi hồ sơ hoặc đăng xuất trong phiên demo.
-   * Đầu vào: value: user_id; chuỗi rỗng để đăng xuất.
+   * Chọn hoặc đổi hồ sơ trong phiên demo.
+   * Đầu vào: value: user_id của hồ sơ được chọn.
    * Đầu ra: void; cập nhật React state và sessionStorage nếu bộ nhớ khả dụng.
    */
   function selectUser(value: string) {
     setUserId(value);
     try {
-      if (value) sessionStorage.setItem('gameshelf-demo-user', value);
-      else sessionStorage.removeItem('gameshelf-demo-user');
+      sessionStorage.setItem('gameshelf-demo-user', value);
     } catch { /* The current session still works when storage is unavailable. */ }
   }
   return <ProfileContext.Provider value={{ userId: settings.data?.enabled ? userId : '', selectUser,
@@ -75,35 +74,28 @@ export function UserMenu() {
           {profile.userId && <p className="demo-user">{profile.userId}</p>}
           <p className="muted">Hồ sơ demo từ dữ liệu Amazon, không phải tài khoản đăng nhập.</p>
           {open && <UserPicker onSelect={value => { profile.selectUser(value); close(); }} current={profile.userId} />}
-          {profile.userId && <button className="logout-button" onClick={() => { profile.selectUser(''); close(); }}><LogOut aria-hidden="true" /> Đăng xuất</button>}
         </> : <p className="muted">Bạn đang khám phá với tư cách khách.</p>}
     </div>
   </>;
 }
 
 /**
- * Hiển thị danh sách user_id có tìm kiếm, cuộn và phân trang.
+ * Hiển thị danh sách user_id có cuộn và phân trang.
  * Đầu vào: current: ID đang chọn; onSelect(value): callback nhận ID được chọn.
  * Đầu ra: JSX bộ chọn; tải tối đa 50 người dùng mỗi trang.
  */
 function UserPicker({ onSelect, current }: { onSelect: (value: string) => void; current: string }) {
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
-  const params = new URLSearchParams({ q: query, offset: String(offset) });
+  const params = new URLSearchParams({ offset: String(offset) });
   const { data, error, retry } = useResource<{ users: string[]; total: number; next_offset: number | null }>(`/api/recommendations/demo-users?${params}`);
   return <div className="user-picker">
-    <form onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setOffset(0); }}>
-      <label>Tìm người dùng<input type="search" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} placeholder="Tìm theo user_id" /></label>
-      <button type="submit">Tìm</button>
-    </form>
     {error ? <div role="alert"><p>Chưa tải được danh sách người dùng.</p><button onClick={retry}>Thử lại danh sách</button></div>
       : !data ? <p role="status">Đang tải người dùng…</p>
       : <>
         <p className="muted" role="status">{data.total.toLocaleString('vi-VN')} người dùng</p>
-        <div className="user-options" key={`${query}:${offset}`} role="group" aria-label="Chọn người dùng">
+        <div className="user-options" key={offset} role="group" aria-label="Chọn người dùng">
           {data.users.map(user => <button key={user} aria-pressed={user === current} onClick={() => onSelect(user)}>{user}</button>)}
-          {!data.users.length && <p>Không tìm thấy người dùng.</p>}
+          {!data.users.length && <p>Chưa có người dùng trong danh sách.</p>}
         </div>
         {(offset > 0 || data.next_offset !== null) && <div className="user-pages">
           <button disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 50))}>Trước</button>

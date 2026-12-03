@@ -8,35 +8,35 @@ Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụ
 - Tìm kiếm sản phẩm, lọc danh mục và xem chi tiết.
 - Tự hiển thị khuyến nghị khi vào trang chủ.
 - “Xem thêm gợi ý” mở trang Dành cho bạn, mỗi trang 24 sản phẩm; xem chi tiết rồi quay lại vẫn giữ trang đang xem.
-- Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có tìm kiếm và cuộn.
-- Đổi người dùng hoặc đăng xuất để xem như khách mới.
-- Giao diện sáng/tối, hỗ trợ điện thoại và banner sản phẩm tự chuyển.
+- Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có cuộn và phân trang.
+- Đổi hồ sơ demo qua menu tài khoản.
+- Giao diện sáng/tối, hỗ trợ điện thoại.
 
-Trang chủ có banner top game và tối đa 5 hàng sản phẩm. Các vùng xếp hạng độc lập nên một sản phẩm có thể xuất hiện ở nhiều vùng.
-Khách mới xem các nhóm game và phụ kiện; hồ sơ có lịch sử được ưu tiên nhóm đã
-tương tác trong tập train, kèm hàng Dành cho bạn. “Xem tất cả” mở đúng nhóm.
-Hiệu ứng tương tác nhẹ tự tắt khi bật tùy chọn giảm chuyển động.
+Trang chủ hiển thị mỗi danh mục chính có sản phẩm thành một hàng, theo thứ tự cố định. Các vùng xếp hạng độc lập nên một sản phẩm có thể xuất hiện ở nhiều vùng.
+Chọn hồ sơ demo qua biểu tượng tài khoản để xem hàng Dành cho bạn và các hàng danh mục.
+Chưa chọn hồ sơ: gọi API `/api/products` theo từng danh mục để duyệt sản phẩm.
+Đã chọn hồ sơ: gọi API khuyến nghị theo model; có thể đổi sang hồ sơ khác.
+Tạm thời chưa khuyến nghị cho hồ sơ ngoài mô hình.
+Mỗi hàng giữ thứ tự LightGCN, không lọc rating hay thêm sản phẩm phổ biến.
+Model, metadata và API liên kết sản phẩm bằng `parent_asin`, không dùng `asin` của biến thể.
+Sản phẩm thiếu metadata hoặc đã tương tác trong train được bỏ qua.
+“Xem tất cả” mở danh mục để duyệt sản phẩm.
 
-Sản phẩm giới thiệu cần từ 4 sao, 20 đánh giá và có URL ảnh. Phân nhóm dựa trên
-`categories`, loại các nhãn mâu thuẫn rõ như sách/phim; metadata gốc không bị sửa.
-Xếp hạng cho khách dùng điểm `(rating × lượt đánh giá + 400) / (lượt đánh giá + 100)`;
-với hồ sơ đã biết, ưu tiên thứ tự LightGCN cho các sản phẩm có trong mô hình.
-API `/api/recommendations/home` trả cả banner và các hàng trong một lần gọi.
+API `/api/recommendations/home` trả các hàng trong một lần gọi.
 
 ## Luồng sử dụng
 
 ```mermaid
 flowchart TD
     A["Vào trang chủ"] --> B{"Đã chọn người dùng?"}
-    B -->|Chưa| C["Xem sản phẩm phổ biến"]
+    B -->|Chưa| C["Xem danh sách sản phẩm theo danh mục"]
     B -->|Rồi| D["LightGCN gợi ý theo lịch sử"]
     C --> E["Chọn sản phẩm để xem chi tiết"]
     D --> E
     F["Đổi người dùng"] --> D
-    G["Đăng xuất"] --> C
 ```
 
-Khách mới xem sản phẩm được đánh giá nhiều. Khi chọn người dùng, hệ thống lấy
+Khách mới duyệt danh sách sản phẩm qua API catalog. Khi chọn người dùng, hệ thống lấy
 các sản phẩm phù hợp từ mô hình và loại những sản phẩm đã tương tác trong tập
 train. Đây là hồ sơ demo từ dữ liệu Amazon, chưa phải đăng nhập bằng tài khoản.
 
@@ -73,7 +73,6 @@ Trong `backend/.env`, đặt `POSTGRES_PASSWORD` và đổi `RECOMMENDATION_DEMO
 
 ```powershell
 docker compose --env-file backend/.env up -d --wait db
-.\.venv\Scripts\python -m backend.migrate_catalog
 .\.venv\Scripts\python -m uvicorn backend.app.main:app --port 8000
 ```
 
@@ -87,10 +86,11 @@ npm.cmd run dev
 
 Truy cập **http://127.0.0.1:5173**. Tài liệu API: http://127.0.0.1:8000/docs.
 
-Chạy `backend.migrate_catalog` trước API khi nâng cấp database cũ. Lệnh thêm cột
-nhóm/điểm/chất lượng tự tính và index, chạy lại được; không sửa metadata gốc.
-PostgreSQL tự cập nhật các cột này khi sản phẩm thay đổi. Nếu sửa quy tắc phân nhóm,
-cần migration mới để cập nhật biểu thức cột. Đổi `.env` cần khởi động lại API.
+Docker tự chạy `backend/schema.sql` khi khởi tạo volume PostgreSQL mới.
+Schema tạo ba bảng `products`, `users`, `reviews`, cùng khóa ngoại và index.
+Hai bảng `users`, `reviews` đã được tạo trên database hiện tại nhưng chưa nhập dữ liệu.
+Volume đã có dữ liệu không tự chạy lại script khởi tạo. Đổi quy tắc phân nhóm cần
+cập nhật biểu thức cột trong database hiện có. Đổi `.env` cần khởi động lại API.
 
 **Dữ liệu cần có:** PostgreSQL phải có bảng `products` và dữ liệu sản phẩm.
 Metadata lớn không được lưu trên Git. Hiện thiếu `backend/import_products.py`,
@@ -119,3 +119,11 @@ Kiểm thử import được đánh dấu bỏ qua vì hiện thiếu công cụ
 
 Chưa có thanh toán, đăng nhập xác thực hoặc cập nhật mô hình theo lượt xem mới.
 Khi đưa website lên môi trường công khai, tắt `RECOMMENDATION_DEMO_ENABLED`.
+
+## Tài liệu thiết kế
+
+[Xem phân tích và thiết kế hệ thống](docs/PHAN_TICH_THIET_KE_HE_THONG.md): nghiệp vụ, kiến trúc, dữ liệu, API, sơ đồ luồng và các phần chưa hoàn thiện.
+
+[Sơ đồ luồng API](docs/LUONG_API.md): thời điểm gọi và vai trò của từng endpoint.
+
+[Phân tích cơ sở dữ liệu](docs/PHAN_TICH_CO_SO_DU_LIEU.md): thiết kế products, users, reviews và trạng thái nhập dữ liệu.

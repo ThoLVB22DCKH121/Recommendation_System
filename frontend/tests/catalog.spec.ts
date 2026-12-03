@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { ProductDetail, HomeFeed } from '../src/products/api';
+import { groupTitles, type ProductDetail, type HomeFeed } from '../src/products/api';
 
 const product: ProductDetail = {
   parent_asin: 'TEST001', title: 'Example Switch game', store: 'Example',
@@ -17,7 +17,7 @@ const popularItems = [product,
 
 function homeFixture(user = ''): HomeFeed {
   const known = user === 'known' || user === 'other';
-  return { featured: popularItems.slice(0, 3), reason: user === 'known' || user === 'other' ? 'known_user' : user ? 'unknown_user' : 'guest',
+  return { reason: 'known_user',
     sections: [{ id: known ? 'for-you' : 'switch', title: known ? 'Dành cho bạn' : 'Game Nintendo Switch',
       kind: known ? 'recommendations' : 'category', description: 'Sản phẩm phù hợp trong danh mục.',
       href: known ? '/recommendations' : '/explore?group=switch', items: popularItems.slice(3) }] };
@@ -27,12 +27,17 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/recommendations**', route => route.fulfill({ json:
     route.request().url().includes('/demo-settings') ? { enabled: false }
       : route.request().url().includes('/home') ? homeFixture()
-      : { items: popularItems, strategy: 'popular', reason: 'guest' } }));
+      : { items: popularItems, strategy: null, reason: 'guest' } }));
   await page.route('https://invalid.example.test/**', route => route.abort());
   await page.route('**/api/products**', route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/categories')) return route.fulfill({ json: ['Video Games', 'Computers'] });
     if (url.pathname.endsWith('/missing')) return route.fulfill({ status: 404, json: { detail: 'Product not found' } });
+    if (url.searchParams.get('page_size') === '8') return route.fulfill({ json: {
+      items: url.searchParams.get('group') === 'switch' ? popularItems.slice(3) : [],
+      page: 1, page_size: 8, total: url.searchParams.get('group') === 'switch' ? 1 : 0, total_pages: 1,
+    } });
+    if (url.pathname.endsWith('/REC001')) return route.fulfill({ json: popularItems[3] });
     if (url.pathname.endsWith('/TEST001')) return route.fulfill({ json: product });
     return route.fulfill({ json: { items: url.searchParams.get('q') === 'nothing' ? [] : [product], page: Number(url.searchParams.get('page') || 1), page_size: 24, total: url.searchParams.get('q') === 'nothing' ? 0 : 48, total_pages: 2 } });
   });
@@ -197,10 +202,10 @@ test('header navigation and actions fit desktop, tablet and mobile', async ({ pa
 test('home shelves open the catalog and detail returns home', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Trang chủ', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Xem sản phẩm', exact: true }).click();
+  await page.getByRole('link', { name: /Recommended Switch game/ }).click();
   await page.getByRole('link', { name: 'Về danh sách sản phẩm' }).click();
   await expect(page).toHaveURL('/');
-  await page.getByRole('link', { name: 'Xem tất cả' }).click();
+  await page.getByRole('region', { name: 'Game Nintendo Switch', exact: true }).getByRole('link', { name: 'Xem tất cả' }).click();
   await expect(page).toHaveURL(/\/explore\?group=switch$/);
   await expect(page.getByRole('heading', { name: 'Game Nintendo Switch' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Trang chủ' }).click();
@@ -214,17 +219,17 @@ test('home shelves open the catalog and detail returns home', async ({ page }) =
 test('home handles failures and fits mobile with scrollable shelves', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   let failed = true;
-  await page.route('**/api/recommendations/home**', route => route.fulfill(failed
+  await page.route('**/api/products?group=switch&page_size=8', route => route.fulfill(failed
     ? { status: 503, json: { detail: 'unavailable' } }
-    : { json: homeFixture() }));
+    : { json: { items: popularItems.slice(3), page: 1, page_size: 8, total: 1, total_pages: 1 } }));
   await page.goto('/');
   const shelf = page.getByRole('region', { name: 'Game Nintendo Switch', exact: true });
-  await expect(page.getByRole('alert')).toContainText('Chưa tải được sản phẩm nổi bật');
+  await expect(page.getByRole('alert')).toContainText('Chưa tải được sản phẩm trong danh mục');
   failed = false;
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
   await expect(shelf.getByRole('link', { name: /Recommended Switch game/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Xem sản phẩm', exact: true })).toBeVisible();
+  await expect(shelf).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Giao diện tối', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -236,8 +241,8 @@ test('recommendations load automatically and demo identity persists across reloa
     if (url.pathname.endsWith('/demo-settings')) return route.fulfill({ json: { enabled: true } });
     if (url.pathname.endsWith('/demo-users')) return route.fulfill({ json: { users: ['known', 'new'], total: 2, next_offset: null } });
     const user = url.searchParams.get('user_id');
-    if (url.pathname.endsWith('/home')) return route.fulfill({ json: homeFixture(user === 'new' ? 'new' : user || '') });
-    return route.fulfill({ json: { items: popularItems, strategy: user === 'known' ? 'lightgcn' : 'popular', reason: user === 'known' ? 'known_user' : user ? 'unknown_user' : 'guest' } });
+    if (url.pathname.endsWith('/home')) return route.fulfill({ json: user === 'known' ? homeFixture(user) : { sections: [], reason: user ? 'unknown_user' : 'guest' } });
+    return route.fulfill({ json: { items: popularItems, strategy: user === 'known' ? 'lightgcn' : null, reason: user === 'known' ? 'known_user' : user ? 'unknown_user' : 'guest' } });
   });
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Khuyến nghị', exact: true });
@@ -251,39 +256,17 @@ test('recommendations load automatically and demo identity persists across reloa
   await page.getByRole('button', { name: 'new', exact: true }).click();
   await expect(page.getByText(/Hồ sơ chưa có trong mô hình/)).toBeVisible();
   await page.getByRole('button', { name: 'Tài khoản', exact: true }).click();
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Game Nintendo Switch' })).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('gameshelf-demo-user'))).toBeNull();
+  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'known', exact: true }).click();
+  await expect(section.getByRole('heading', { name: 'Dành cho bạn' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('gameshelf-demo-user'))).toBe('known');
 });
 
-test('empty home feed offers a catalog link', async ({ page }) => {
-  await page.route('**/api/recommendations/home**', route => route.fulfill({ json: { featured: [], sections: [], reason: 'guest' } }));
+test('guest home shows catalog products without recommendations', async ({ page }) => {
+  await page.route('**/api/recommendations/home**', route => route.fulfill({ json: { sections: [], reason: 'guest' } }));
   await page.goto('/');
-  await expect(page.getByText('Chưa có sản phẩm phù hợp để giới thiệu.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Khám phá tất cả' })).toBeVisible();
-});
-
-test('popular banner rotates without controls and respects hover and reduced motion', async ({ page }) => {
-  await page.clock.install();
-  await page.route('**/api/recommendations/home**', route => route.fulfill({ json: {
-    featured: [product, { ...product, parent_asin: 'TEST002', title: 'Second popular game' }],
-    sections: [], reason: 'guest',
-  } }));
-  await page.goto('/');
-  const banner = page.getByRole('region', { name: 'Sản phẩm nổi bật', exact: true });
-  await expect(banner.getByRole('heading', { name: product.title })).toBeVisible();
-  await page.clock.fastForward(6100);
-  await expect(banner.getByRole('heading', { name: 'Second popular game' })).toBeVisible();
-  await banner.hover();
-  await page.clock.fastForward(12000);
-  await expect(banner.getByRole('heading', { name: 'Second popular game' })).toBeVisible();
-  await expect(banner.getByRole('button')).toHaveCount(0);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.reload();
-  await expect(banner.getByRole('heading', { name: product.title })).toBeVisible();
-  await page.clock.fastForward(12000);
-  await expect(banner.getByRole('heading', { name: product.title })).toBeVisible();
-  await expect(banner.getByRole('button', { name: 'Tạm dừng tự chuyển' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Recommended Switch game/ })).toBeVisible();
+  await expect(page.locator('.product-card')).toHaveCount(1);
 });
 
 test('account menu closes with Escape and fits on mobile', async ({ page }) => {
@@ -301,13 +284,12 @@ test('account menu closes with Escape and fits on mobile', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('user picker scrolls inside a bounded list and supports search and pages', async ({ page }) => {
+test('user picker scrolls inside a bounded list and supports pages without search', async ({ page }) => {
   await page.route('**/api/recommendations/demo-settings', route => route.fulfill({ json: { enabled: true } }));
   await page.route('**/api/recommendations/demo-users?**', route => {
     const params = new URL(route.request().url()).searchParams;
-    const filtered = params.get('q') === 'last';
     const offset = Number(params.get('offset'));
-    return route.fulfill({ json: filtered || offset ? { users: ['last'], total: filtered ? 1 : 51, next_offset: null }
+    return route.fulfill({ json: offset ? { users: ['last'], total: 51, next_offset: null }
       : { users: Array.from({ length: 50 }, (_, i) => `USER${i}`), total: 51, next_offset: 50 } });
   });
   await page.goto('/');
@@ -319,13 +301,15 @@ test('user picker scrolls inside a bounded list and supports search and pages', 
   expect(size.scroll).toBeGreaterThan(size.height);
   await page.getByRole('button', { name: 'Sau', exact: true }).click();
   await expect(list.getByRole('button', { name: 'last', exact: true })).toBeVisible();
-  await page.getByRole('searchbox', { name: 'Tìm người dùng' }).fill('last');
-  await page.getByRole('button', { name: 'Tìm', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Trước', exact: true })).toHaveCount(0);
-  await expect(list.getByRole('button')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Tài khoản' }).getByRole('searchbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sau', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Trước', exact: true }).click();
+  await expect(list.getByRole('button')).toHaveCount(50);
+  await list.getByRole('button', { name: 'USER0', exact: true }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem('gameshelf-demo-user'))).toBe('USER0');
 });
 
-test('home loads banner and shelves through one feed request', async ({ page }) => {
+test('guest home loads catalog shelves without calling the recommendation feed', async ({ page }) => {
   const paths = new Set<string>();
   page.on('request', request => {
     const url = new URL(request.url());
@@ -335,9 +319,9 @@ test('home loads banner and shelves through one feed request', async ({ page }) 
   await expect(page.getByRole('region', { name: 'Game Nintendo Switch', exact: true }).locator('.product-card')).toHaveCount(1);
   await expect(page.locator('.product-shelf')).toHaveCount(1);
   await expect(page.locator('.product-card .product-link')).toHaveAttribute('href', '/products/REC001');
-  expect([...paths].sort()).toEqual(['/api/recommendations/demo-settings', '/api/recommendations/home'].sort());
+  expect([...paths].sort()).toEqual(['/api/recommendations/demo-settings', ...Object.keys(groupTitles).map(group => `/api/products?group=${group}&page_size=8`)].sort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await page.locator('.feature-copy').evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  await expect(page.locator('.store-feature')).toHaveCount(0);
 });
 
 test('search suggestions submit a keyword and dismiss with Escape or outside focus', async ({ page }) => {
@@ -391,7 +375,79 @@ test('personalized list paginates, preserves the return page and resets after ch
   await expect(page.getByRole('link', { name: /First page recommendation/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Trang trước' })).toBeDisabled();
   await page.getByRole('button', { name: 'Tài khoản', exact: true }).click();
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
-  await expect(page.getByText('Chọn người dùng qua biểu tượng tài khoản để xem khuyến nghị cá nhân hóa.')).toBeVisible();
-  await expect(page.locator('.product-card')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('gameshelf-demo-user'))).toBe('other');
+});
+
+test('product cards show USD prices instead of review counts', async ({ page }) => {
+  await page.route('**/api/products?**', route => route.fulfill({ json: {
+    items: ['14.99', '25.0', '0', null, 'invalid'].map((price, i) => ({ ...product, parent_asin: `PRICE${i}`, price })),
+    page: 1, page_size: 24, total: 5, total_pages: 1,
+  } }));
+  await page.goto('/explore');
+  const cards = page.locator('.product-card');
+  await expect(cards).toHaveCount(5);
+  await expect(cards.nth(0).locator('.product-price')).toHaveText('$14.99 USD');
+  await expect(cards.nth(1).locator('.product-price')).toHaveText('$25.00 USD');
+  await expect(cards.nth(2).locator('.product-price')).toHaveText('$0.00 USD');
+  await expect(cards.nth(3)).toContainText('Chưa có giá');
+  await expect(cards.nth(4)).toContainText('Chưa có giá');
+  await expect(cards.getByText(/đánh giá/)).toHaveCount(0);
+  await page.route('**/api/products/PRICE0', route => route.fulfill({ json: { ...product, parent_asin: 'PRICE0', price: '14.99' } }));
+  await cards.first().getByRole('link').click();
+  await expect(page.locator('.detail-price strong')).toHaveText('$14.99 USD');
+});
+
+test('shelf arrows move one product and stop at each edge without a scrollbar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/products?group=switch&page_size=8', route => route.fulfill({ json: {
+    items: Array.from({ length: 8 }, (_, i) => ({ ...product, parent_asin: `ARROW${i}` })),
+    page: 1, page_size: 8, total: 8, total_pages: 1,
+  } }));
+  await page.goto('/');
+  const shelf = page.getByRole('region', { name: 'Game Nintendo Switch', exact: true });
+  const track = shelf.locator('.shelf-track');
+  const previous = shelf.getByRole('button', { name: 'Sản phẩm trước', exact: true });
+  const next = shelf.getByRole('button', { name: 'Sản phẩm tiếp theo', exact: true });
+  await expect(next).toBeEnabled();
+  await expect(previous).toBeDisabled();
+  expect(await track.evaluate(el => getComputedStyle(el).scrollbarWidth)).toBe('none');
+  const controlsBox = await shelf.locator('.shelf-arrows').boundingBox();
+  const trackBox = await track.boundingBox();
+  expect(controlsBox!.y + controlsBox!.height).toBeLessThanOrEqual(trackBox!.y);
+
+  const visibleCards = () => track.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    return Array.from(el.children).filter(child => {
+      const card = child.getBoundingClientRect();
+      return card.left >= bounds.left - 1 && card.right <= bounds.right + 1;
+    }).map(child => child.querySelector('a')?.getAttribute('href'));
+  });
+  await expect.poll(visibleCards).toEqual(Array.from({ length: 6 }, (_, i) => `/products/ARROW${i}`));
+  const step = await track.evaluate(el => el.children[1].getBoundingClientRect().left - el.children[0].getBoundingClientRect().left);
+  await next.click();
+  await expect.poll(() => track.evaluate(el => el.scrollLeft)).toBeGreaterThan(step - 6);
+  expect(await track.evaluate(el => el.scrollLeft)).toBeLessThan(step + 6);
+  await expect(previous).toBeEnabled();
+  await expect.poll(visibleCards).toEqual(Array.from({ length: 6 }, (_, i) => `/products/ARROW${i + 1}`));
+  for (let i = 0; i < 8; i++) {
+    const position = await track.evaluate(el => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }));
+    if (position.left >= position.max - 1) break;
+    await next.click();
+    await expect.poll(() => track.evaluate(el => el.scrollLeft)).toBeGreaterThan(position.left);
+  }
+  await expect(next).toBeDisabled();
+  for (let i = 0; i < 8; i++) {
+    const position = await track.evaluate(el => el.scrollLeft);
+    if (position <= 1) break;
+    await previous.click();
+    await expect.poll(() => track.evaluate(el => el.scrollLeft)).toBeLessThan(position);
+  }
+  await expect(previous).toBeDisabled();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await expect(previous).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

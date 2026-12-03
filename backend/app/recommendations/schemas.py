@@ -1,4 +1,4 @@
-"""Recommendation responses distinguish model output from cold-start ranking."""
+"""Recommendation responses distinguish model output from unavailable profiles."""
 
 from typing import Literal
 from pydantic import BaseModel
@@ -7,7 +7,7 @@ from backend.app.products.schemas import ProductCard
 
 class RecommendationPage(BaseModel):
     items: list[ProductCard]
-    strategy: Literal["lightgcn", "popular"]
+    strategy: Literal["lightgcn"] | None
     reason: Literal["known_user", "guest", "unknown_user"]
     has_more: bool
 

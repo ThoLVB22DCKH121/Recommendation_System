@@ -32,9 +32,10 @@ python -m pip install -e './backend[dev]'
 These create an isolated environment and install backend dependencies. Follow
 `README.md` for database setup and credentials. Run
 `docker compose --env-file backend/.env up -d --wait db` to start PostgreSQL.
-Run `python -m backend.migrate_catalog` before starting the API to add generated
-catalog columns and their index. Future taxonomy changes need a migration of
-the stored expressions. Settings are cached per process; restart after `.env` edits.
+Compose initializes a new PostgreSQL volume with `backend/schema.sql`, which
+defines the generated category column and its index. Existing volumes retain
+their schema; taxonomy changes require updating the stored expression explicitly.
+Settings are cached per process; restart after `.env` edits.
 Start the API with `python -m uvicorn backend.app.main:app`; inspect `/docs`.
 In `frontend/`, run `npm.cmd ci` and `npm.cmd run dev` for the Vite UI on port
 5173. Its `/api` proxy expects FastAPI on port 8000. No training entry point exists.

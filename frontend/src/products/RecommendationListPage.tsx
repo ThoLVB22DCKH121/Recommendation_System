@@ -40,13 +40,13 @@ function RecommendationList({ userId }: { userId: string }) {
   const { data, error, retry } = useResource<RecommendationPage>(`/api/recommendations?${query}`);
   const backTo = `/recommendations?page=${page}`;
   return <>
-    <header className="intro"><h1>{data?.strategy === 'popular' ? 'Gợi ý khám phá' : 'Dành cho bạn'}</h1>
-      <p>{data?.strategy === 'popular' ? 'Hồ sơ này chưa có lịch sử. Đây là các sản phẩm phổ biến.' : 'Các sản phẩm được xếp theo mức độ phù hợp với hồ sơ của bạn.'}</p></header>
+    <header className="intro"><h1>Dành cho bạn</h1>
+      <p>{data?.reason === 'guest' ? 'Chọn hồ sơ demo qua biểu tượng tài khoản để xem khuyến nghị.' : data?.reason === 'unknown_user' ? 'Hồ sơ chưa có trong mô hình. Hãy chọn hồ sơ demo khác.' : 'Các sản phẩm được xếp theo mức độ phù hợp với hồ sơ của bạn.'}</p></header>
     <section aria-label="Danh sách khuyến nghị" aria-busy={!data && !error}>
       {error ? <div className="status-panel" role="alert"><p>Chưa tải được khuyến nghị.</p><button onClick={retry}>Thử lại khuyến nghị</button></div>
         : !data ? <p role="status">Đang tải khuyến nghị…</p>
         : !data.items.length ? <div className="status-panel"><p>Không còn sản phẩm gợi ý ở trang này.</p><button onClick={() => setParams({})}>Về trang đầu</button></div>
-        : <div className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">{data.items.map(product => <ProductCard key={product.parent_asin} product={product} backTo={backTo} />)}</div>}
+        : <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-4 lg:grid-cols-6">{data.items.map(product => <ProductCard key={product.parent_asin} product={product} backTo={backTo} />)}</div>}
       {data && <nav className="pagination" aria-label="Phân trang khuyến nghị">
         <button disabled={page <= 1} onClick={() => setParams({ page: String(page - 1) })}>Trang trước</button>
         <span>Trang {page.toLocaleString('vi-VN')}</span>

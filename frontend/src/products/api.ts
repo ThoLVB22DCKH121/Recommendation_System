@@ -27,13 +27,12 @@ export interface ProductPage {
 
 export interface RecommendationPage {
   items: Product[];
-  strategy: 'lightgcn' | 'popular';
+  strategy: 'lightgcn' | null;
   reason: 'known_user' | 'guest' | 'unknown_user';
   has_more: boolean;
 }
 
 export interface HomeFeed {
-  featured: (Product & { banner_image_url?: string | null })[];
   sections: { id: string; title: string; kind: 'category' | 'recommendations'; description: string; href: string; items: Product[] }[];
   reason: 'guest' | 'known_user' | 'unknown_user';
 }
