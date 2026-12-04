@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getJson } from './products/api';
+import { getJson } from './api';
 
 /**
  * Tải JSON, hủy request cũ khi URL đổi hoặc component bị gỡ.

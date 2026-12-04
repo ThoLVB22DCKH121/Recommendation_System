@@ -12,6 +12,7 @@ from backend.app.core.config import get_settings
 from backend.app.recommendations.client import get_client, close_client
 from backend.app.core.db import create_pool
 from backend.app.core.errors import database_error_handler
+from backend.app.auth.router import router as auth_router
 from backend.app.home.router import router as home_router
 from backend.app.products.router import router as products_router
 from backend.app.recommendations.router import router as recommendations_router
@@ -45,6 +46,7 @@ app.add_middleware(CORSMiddleware,
                    allow_methods=['GET'])
 app.add_exception_handler(psycopg.Error, database_error_handler)
 app.add_exception_handler(PoolTimeout, database_error_handler)
+app.include_router(auth_router)
 app.include_router(products_router)
 app.include_router(recommendations_router)
 app.include_router(home_router)

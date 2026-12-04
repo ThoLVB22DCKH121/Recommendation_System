@@ -1,31 +1,18 @@
-"""Điều phối mô hình, truy vấn và dựng trang chủ; không chứa SQL hay HTTP."""
+"""Trang chủ chỉ đóng gói kết quả khuyến nghị thành hàng hiển thị."""
 
-from backend.app.home import repository
-from backend.app.home.sections import build_for_you, build_category
-from backend.app.recommendations import service as recommendations
-from backend.app.products.catalog_groups import GROUP_TITLES
+from backend.app.home.constants import ROW_SIZE
+from backend.app.home.sections import build_for_you
+from backend.app.recommendations.service import recommend
 
 
 def home_feed(connection, user_id=None):
-    """Ghép các vùng trang chủ độc lập từ cùng snapshot dữ liệu.
+    """Đầu vào: kết nối PostgreSQL và user_id demo tùy chọn.
 
-    Đầu vào: connection PostgreSQL dict-row; user_id là ID demo hoặc None cho khách.
-    Đầu ra: dict sections, reason; chỉ dùng lịch sử train, truyền lỗi mô hình/DB ra router.
+    Đầu ra: hàng Dành cho bạn từ trang đầu khuyến nghị; giữ nguyên item và thứ tự.
+    Khách chưa đăng nhập dùng catalog phía frontend, không gọi mô hình tại đây.
     """
     if not user_id:
         return {'sections': [], 'reason': 'guest'}
-    # Khách đã được trả về ở trên; lấy thứ tự chung từ Redis hoặc model.
-    ranked = recommendations.get_ranked_products(user_id)
-    if ranked is None:
-        return {'sections': [], 'reason': 'unknown_user'}
-    # Chỉ mở snapshot database sau khi hoàn tất phần tính khuyến nghị.
-    connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
-    rows = repository.fetch_candidates(connection, ranked)
-    # Các hàng dùng cùng tập ứng viên nhưng chọn sản phẩm độc lập.
-    personal = build_for_you(rows)
-    sections = [personal] if personal else []
-    for key in GROUP_TITLES:
-        section = build_category(rows, key)
-        if section:
-            sections.append(section)
-    return {'sections': sections, 'reason': 'known_user'}
+    result = recommend(connection, user_id, ROW_SIZE)
+    section = build_for_you(result['items'])
+    return {'sections': [section] if section else [], 'reason': result['reason']}

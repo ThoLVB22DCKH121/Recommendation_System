@@ -10,52 +10,34 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.app.core.db import get_connection
-from backend.app.products.catalog_groups import GROUP_TITLES, CatalogGroup
+from backend.app.products.catalog_groups import CatalogGroup
 from backend.app.products.repository import list_products
 from backend.app.home.service import home_feed
 
 
 class HomeSelectionTests(unittest.TestCase):
-    def test_same_game_can_appear_in_personal_and_category_rows(self):
-        """Kiểm tra các vùng chọn item độc lập.
-
-        Đầu vào: một game hợp lệ đứng đầu xếp hạng mô hình và chất lượng.
-        Đầu ra: cùng game xuất hiện ở hàng cá nhân và hàng Switch.
-        """
+    def test_home_uses_recommendations_without_filtering(self):
+        """Đầu vào: item khác nhóm, điểm thấp, lặp ID. Đầu ra: giữ nguyên danh sách trả về."""
+        items = [{'parent_asin': 'B'}, {'parent_asin': 'A'}, {'parent_asin': 'B'}]
         connection = Mock()
-        connection.execute.return_value.fetchall.return_value = [{
-            'parent_asin': 'game', 'title': 'Game', 'images': [],
-            'catalog_group': 'switch',
-            'rating_number': 100, 'model_position': 1,
-        }]
-        with patch('backend.app.recommendations.service.get_ranked_products') as loader:
-            loader.return_value = ['game']
+        with patch('backend.app.home.service.recommend') as recommend:
+            recommend.return_value = {'items': items, 'reason': 'known_user'}
             feed = home_feed(connection, 'known')
-        self.assertNotIn('featured', feed)
-        self.assertEqual([s['id'] for s in feed['sections']], ['for-you', 'switch'])
-        self.assertTrue(all(s['items'][0]['parent_asin'] == 'game' for s in feed['sections']))
+            recommend.assert_called_once_with(connection, 'known', 8)
+        self.assertEqual([s['id'] for s in feed['sections']], ['for-you'])
+        self.assertEqual(feed['sections'][0]['items'], items)
 
-    def test_all_categories_have_rows_for_guests_and_known_users(self):
-        """Đầu vào: chín nhóm có sản phẩm. Đầu ra: hồ sơ demo có đủ hàng; khách nhận danh sách rỗng."""
-        rows = [
-            {'parent_asin': key, 'title': key, 'images': [], 'catalog_group': key,
-              'rating_number': 100, 'model_position': position}
-            for position, key in enumerate(GROUP_TITLES, 1)
-        ]
-        for user in (None, 'known'):
-            with self.subTest(user=user), patch('backend.app.home.service.repository') as repo, patch('backend.app.recommendations.service.get_ranked_products') as loader:
-                repo.fetch_candidates.return_value = rows
-                loader.return_value = list(GROUP_TITLES)
-                feed = home_feed(Mock(), user)
-            expected = ['for-you', *GROUP_TITLES] if user else []
-            self.assertEqual([section['id'] for section in feed['sections']], expected)
-            self.assertTrue(all(section['items'] for section in feed['sections']))
+    def test_guest_does_not_request_recommendations(self):
+        """Đầu vào: khách. Đầu ra: không gọi khuyến nghị; frontend dùng catalog."""
+        with patch('backend.app.home.service.recommend') as recommend:
+            self.assertEqual(home_feed(Mock()), {'sections': [], 'reason': 'guest'})
+            recommend.assert_not_called()
 
     def test_home_user_is_gated_and_invalid_group_rejected(self):
         app.dependency_overrides[get_connection] = lambda: None
         try:
             with patch.dict(os.environ, {'RECOMMENDATION_DEMO_ENABLED': 'false'}), TestClient(app) as client:
-                self.assertEqual(client.get('/api/recommendations/home?user_id=known').status_code, 403)
+                self.assertEqual(client.get('/api/home?user_id=known').status_code, 403)
                 self.assertEqual(client.get('/api/products?group=invalid').status_code, 422)
         finally:
             app.dependency_overrides.clear()
@@ -120,7 +102,7 @@ class HomeDatabaseTests(unittest.TestCase):
         with patch('backend.app.recommendations.service.get_ranked_products') as loader:
             loader.return_value = ranking
             feed = home_feed(self.connection, 'known')
-        self.assertEqual([s['id'] for s in feed['sections']], ['for-you', 'switch', 'headsets'])
+        self.assertEqual([s['id'] for s in feed['sections']], ['for-you'])
         self.assertEqual([p['parent_asin'] for p in feed['sections'][0]['items']], ranking[:8])
         ids = [p['parent_asin'] for s in feed['sections'] for p in s['items']]
         for section in feed['sections']:

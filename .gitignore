@@ -15,3 +15,6 @@ ml/metadata/*.jsonl
 
 # Local review import reports (may contain millions of rejected row references).
 work/review-import/
+
+# Temporary pytest directories created inside the workspace.
+work/pytest-*/

@@ -10,13 +10,3 @@ class RecommendationPage(BaseModel):
     strategy: Literal["lightgcn"] | None
     reason: Literal["known_user", "guest", "unknown_user"]
     has_more: bool
-
-
-class DemoSettings(BaseModel):
-    enabled: bool
-
-
-class DemoUsers(BaseModel):
-    users: list[str]
-    total: int
-    next_offset: int | None

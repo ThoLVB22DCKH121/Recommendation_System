@@ -9,21 +9,21 @@ Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụ
 - Tự hiển thị khuyến nghị khi vào trang chủ.
 - “Xem thêm gợi ý” mở trang Dành cho bạn, mỗi trang 24 sản phẩm; xem chi tiết rồi quay lại vẫn giữ trang đang xem.
 - Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có cuộn và phân trang.
-- Đổi hồ sơ demo qua menu tài khoản.
+- Đăng nhập và đổi hồ sơ demo tại trang `/login`.
 - Giao diện sáng/tối, hỗ trợ điện thoại.
 - Thẻ ảnh ngang bo góc: 5 thẻ/hàng desktop, 2 trên tablet, 1 trên điện thoại. Rê chuột tự chuyển ảnh mỗi 1,5 giây; rời chuột về ảnh đầu. Cảm ứng và chế độ giảm chuyển động không tự chạy.
 
-Trang chủ hiển thị mỗi danh mục chính có sản phẩm thành một hàng, theo thứ tự cố định. Các vùng xếp hạng độc lập nên một sản phẩm có thể xuất hiện ở nhiều vùng.
-Chọn hồ sơ demo qua biểu tượng tài khoản để xem hàng Dành cho bạn và các hàng danh mục.
+Trang chủ khách hiển thị các hàng danh mục từ catalog. Trang chủ đã đăng nhập hiển thị hàng Dành cho bạn, giữ nguyên thứ tự model; không chia khuyến nghị theo danh mục.
+Bấm Đăng nhập ở góc trang → chọn user trong danh sách có cuộn → tự động về trang chủ để xem hàng Dành cho bạn. Muốn đổi user, bấm biểu tượng tài khoản để quay lại trang đăng nhập. Nút Đăng xuất xóa hồ sơ đã chọn và đưa về `/login`.
 Chưa chọn hồ sơ: gọi API `/api/products` theo từng danh mục để duyệt sản phẩm.
 Đã chọn hồ sơ: gọi API khuyến nghị theo model; có thể đổi sang hồ sơ khác.
 Tạm thời chưa khuyến nghị cho hồ sơ ngoài mô hình.
-Mỗi hàng giữ thứ tự LightGCN, không lọc rating hay thêm sản phẩm phổ biến.
+Recommendations chỉ phân trang và ghép metadata theo parent_asin, không lọc theo danh mục/rating, không loại trùng hay xếp hạng lại kết quả service mô hình.
 Model, metadata và API liên kết sản phẩm bằng `parent_asin`, không dùng `asin` của biến thể.
 Mọi item của model có metadata; chỉ loại sản phẩm đã tương tác trong train. Phân trang trực tiếp theo thứ tự model.
 “Xem tất cả” mở danh mục để duyệt sản phẩm.
 
-API `/api/recommendations/home` trả các hàng trong một lần gọi.
+API `/api/home` đóng gói 8 kết quả đầu từ recommendations thành hàng Dành cho bạn. Xem thêm dùng `/api/recommendations` với cùng thứ tự.
 
 ## Luồng sử dụng
 
@@ -39,7 +39,7 @@ flowchart TD
 
 Khách mới duyệt danh sách sản phẩm qua API catalog. Khi chọn người dùng, hệ thống lấy
 các sản phẩm phù hợp từ mô hình và loại những sản phẩm đã tương tác trong tập
-train. Đây là hồ sơ demo từ dữ liệu Amazon, chưa phải đăng nhập bằng tài khoản.
+train. Đăng nhập demo chỉ chọn hồ sơ từ dữ liệu Amazon và lưu trong tab hiện tại; không xác thực bằng mật khẩu.
 
 ## Công nghệ và thư mục
 
@@ -50,6 +50,18 @@ train. Đây là hồ sơ demo từ dữ liệu Amazon, chưa phải đăng nh�
 | Recommendation Service | FastAPI, NumPy, Redis | `services/recommendation/` |
 | Dữ liệu sản phẩm | PostgreSQL | Cấu hình trong `compose.yaml` |
 | Mô hình khuyến nghị | LightGCN, NumPy | `ml/artifacts/lightgcn/` |
+
+Frontend chia theo chức năng trong `frontend/src/`:
+
+- `session/`: đăng nhập demo, lưu hồ sơ và nút đổi user/đăng xuất.
+- `home/`: trang chủ, banner và các hàng sản phẩm.
+- `products/`: danh mục, chi tiết, thẻ sản phẩm và kiểu dữ liệu sản phẩm.
+- `recommendations/`: trang danh sách khuyến nghị và kiểu dữ liệu trả về.
+- `shared/`: hàm gọi API và hook tải dữ liệu dùng chung.
+
+`frontend/tests/` chia test theo catalog, detail, home, recommendations, session và shell; `fixtures.ts` chứa dữ liệu và API giả lập dùng chung.
+
+`backend/app/auth/` phục vụ cấu hình đăng nhập demo (`GET /api/auth/settings`) và danh sách hồ sơ (`GET /api/auth/users`). Việc chọn user/đăng xuất vẫn dùng sessionStorage; chưa có xác thực mật khẩu hoặc JWT.
 
 Hai service triển khai độc lập và gọi nhau qua HTTP. Backend giữ PostgreSQL,
 API cho frontend và việc ghép metadata; Recommendation Service giữ model,

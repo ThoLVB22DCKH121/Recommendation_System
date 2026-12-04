@@ -19,26 +19,9 @@ class RecommendationApiTests(unittest.TestCase):
 
     def test_validation_and_demo_disabled(self):
         with patch.dict(os.environ, {"RECOMMENDATION_DEMO_ENABLED": "false"}):
-            self.assertFalse(self.client.get('/api/recommendations/demo-settings').json()['enabled'])
             self.assertEqual(self.client.get('/api/recommendations?user_id=known').status_code, 403)
-            self.assertEqual(self.client.get('/api/recommendations/demo-users').status_code, 403)
         for query in ('limit=0', 'limit=51', 'page=0', 'page=1000001', 'page=abc', 'user_id=', 'user_id=a%00b', 'user_id=a%20b'):
             self.assertEqual(self.client.get('/api/recommendations?' + query).status_code, 422)
-
-    def test_demo_users_pagination_and_validation(self):
-        with patch.dict(os.environ, {"RECOMMENDATION_DEMO_ENABLED": "true"}), patch(
-            'backend.app.recommendations.router.get_demo_users'
-        ) as loader:
-            loader.side_effect = [{'users': [f'USER{i:03}' for i in range(50)], 'total': 73, 'next_offset': 50},
-                                  {'users': [f'USER{i:03}' for i in range(50, 73)], 'total': 73, 'next_offset': None}]
-            first = self.client.get('/api/recommendations/demo-users').json()
-            self.assertEqual(len(first['users']), 50)
-            self.assertEqual(first['next_offset'], 50)
-            second = self.client.get('/api/recommendations/demo-users?offset=50').json()
-            self.assertEqual(len(second['users']), 23)
-            self.assertIsNone(second['next_offset'])
-            self.assertFalse(set(first['users']) & set(second['users']))
-            self.assertEqual(self.client.get('/api/recommendations/demo-users?offset=-1').status_code, 422)
 
     def test_model_failure_returns_generic_503(self):
         with patch.dict(os.environ, {"RECOMMENDATION_DEMO_ENABLED": "true"}), patch(

@@ -1,4 +1,6 @@
 # CHƯƠNG 4
+
+> Cập nhật luồng hiện tại: `/api/home` chỉ đóng gói trang đầu từ recommendations; đã bỏ chia khuyến nghị theo danh mục và `home/repository.py`. Các mô tả chia hàng theo nhóm bên dưới là thiết kế cũ. Xem [luồng API hiện tại](LUONG_API.md).
 # PHÂN TÍCH HỆ THỐNG
 
 > Cập nhật triển khai: LightGCN và Redis đã chuyển sang Recommendation Service độc lập; backend giữ catalog/BFF. Các sơ đồ lớp dưới đây thể hiện trách nhiệm logic; sơ đồ triển khai hiện tại xem [MICROSERVICES.md](MICROSERVICES.md).
@@ -517,9 +519,12 @@ classDiagram
         +query_product_by_asin(conn, parent_asin: str) dict?
     }
 
-    class RecommendationsRouter {
+    class AuthRouter {
         +demo_settings() DemoSettings
         +demo_users(offset: int) DemoUsers
+    }
+
+    class RecommendationsRouter {
         +list_recommendations(user_id, page, limit) RecommendationPage
     }
 
@@ -562,8 +567,8 @@ classDiagram
     ProductsRepository --> DBPool
 
     RecommendationsRouter --> RecommendationsService
-    RecommendationsRouter ..> DemoSettings
-    RecommendationsRouter ..> DemoUsers
+    AuthRouter ..> DemoSettings
+    AuthRouter ..> DemoUsers
     RecommendationsRouter ..> RecommendationPage
     RecommendationsService --> RecommendationsRepository
     RecommendationsService --> LightGCN
@@ -592,9 +597,9 @@ Toàn bộ giao tiếp giữa Frontend và Backend sử dụng giao thức HTTP/
 | `GET /api/products` | `q`, `category`, `group`, `page` ($\ge 1$), `page_size` ($1..100$) | `items`, `page`, `page_size`, `total`, `total_pages` | `422` (sai tham số), `503` (lỗi DB) |
 | `GET /api/products/categories` | Không | Danh sách chuỗi `main_category` | `503` (lỗi DB) |
 | `GET /api/products/{parent_asin}` | `parent_asin` (path) | Đối tượng `ProductDetail` | `404` (không thấy), `503` (lỗi DB) |
-| `GET /api/recommendations/demo-settings` | Không | `{ "enabled": boolean }` | — |
-| `GET /api/recommendations/demo-users` | `offset` ($\ge 0$) | `users` (tối đa 50 ID), `total`, `next_offset` | `403` (tính năng tắt), `503` (lỗi model) |
-| `GET /api/recommendations/home` | `user_id` (tùy chọn) | `sections` (tối đa 8 item/hàng), `reason` | `403` (tính năng tắt), `503` (lỗi DB/model) |
+| `GET /api/auth/settings` | Không | `{ "enabled": boolean }` | — |
+| `GET /api/auth/users` | `offset` ($\ge 0$) | `users` (tối đa 50 ID), `total`, `next_offset` | `403` (tính năng tắt), `503` (lỗi model) |
+| `GET /api/home` | `user_id` (tùy chọn) | `sections` (tối đa 8 item/hàng), `reason` | `403` (tính năng tắt), `503` (lỗi DB/model) |
 | `GET /api/recommendations` | `user_id`, `page` ($\ge 1$), `limit` ($1..50$) | `items`, `strategy`, `reason`, `has_more` | `403` (tính năng tắt), `422`, `503` |
 
 ---
@@ -760,7 +765,7 @@ flowchart TB
     CatalogUI -->|"REST GET /api/products*"| ProdComp
     ProfileMgr -->|"REST GET /api/recommendations/demo-*"| RecComp
     RecUI -->|"REST GET /api/recommendations*"| RecComp
-    RecUI -->|"REST GET /api/recommendations/home"| HomeComp
+    RecUI -->|"REST GET /api/home"| HomeComp
     RecComp --> LightGCNComp
     ProdComp -->|"SQL Pool"| PGDB
     HomeComp -->|"SQL Pool"| PGDB

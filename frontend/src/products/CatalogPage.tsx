@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
-import { useResource } from '../useResource';
-import type { ProductPage } from './api';
-import { groupTitles } from './api';
+import { useResource } from '../shared/useResource';
+import type { ProductPage } from './types';
+import { groupTitles } from './catalogGroups';
 import { ProductCard } from './ProductCard';
 import { SlidersHorizontal, ChevronLeft, ChevronRight, X, RotateCw } from 'lucide-react';
 

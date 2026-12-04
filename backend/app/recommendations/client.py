@@ -6,7 +6,7 @@ import httpx
 from pydantic import BaseModel
 
 from backend.app.core.config import get_settings
-from backend.app.recommendations.schemas import DemoUsers
+from backend.app.auth.schemas import DemoUsers
 
 
 class ModelUnavailable(RuntimeError):

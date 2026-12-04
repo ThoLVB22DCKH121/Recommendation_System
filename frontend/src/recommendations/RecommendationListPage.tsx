@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useDemoProfile } from '../DemoProfile';
-import { useResource } from '../useResource';
-import type { RecommendationPage } from './api';
-import { ProductCard } from './ProductCard';
+import { useDemoProfile } from '../session/DemoProfile';
+import { useResource } from '../shared/useResource';
+import type { RecommendationPage } from './types';
+import { ProductCard } from '../products/ProductCard';
 
 /**
  * Kiểm tra hồ sơ trước khi hiển thị danh sách cá nhân hóa.
@@ -14,7 +14,7 @@ export function RecommendationListPage() {
   const profile = useDemoProfile();
   if (profile.loading) return <p className="status-panel" role="status">Đang tải hồ sơ…</p>;
   if (profile.error) return <div className="status-panel" role="alert"><p>Chưa tải được hồ sơ.</p><button onClick={profile.retry}>Thử lại</button></div>;
-  if (!profile.userId) return <div className="status-panel"><h1>Dành cho bạn</h1><p>Chọn người dùng qua biểu tượng tài khoản để xem khuyến nghị cá nhân hóa.</p><Link className="button" to="/">Về trang chủ</Link></div>;
+  if (!profile.userId) return <div className="status-panel"><h1>Dành cho bạn</h1><p>Đăng nhập bằng hồ sơ demo để xem khuyến nghị cá nhân hóa.</p><Link className="button" to="/login">Đăng nhập</Link></div>;
   return <RecommendationList userId={profile.userId} />;
 }
 
@@ -43,7 +43,7 @@ function RecommendationList({ userId }: { userId: string }) {
   const backTo = `/recommendations?page=${page}`;
   return <>
     <header className="intro"><h1>Dành cho bạn</h1>
-      <p>{data?.reason === 'guest' ? 'Chọn hồ sơ demo qua biểu tượng tài khoản để xem khuyến nghị.' : data?.reason === 'unknown_user' ? 'Hồ sơ chưa có trong mô hình. Hãy chọn hồ sơ demo khác.' : 'Các sản phẩm được xếp theo mức độ phù hợp với hồ sơ của bạn.'}</p></header>
+      <p>{data?.reason === 'guest' ? 'Đăng nhập bằng hồ sơ demo để xem khuyến nghị.' : data?.reason === 'unknown_user' ? 'Hồ sơ chưa có trong mô hình. Hãy chọn hồ sơ demo khác.' : 'Các sản phẩm được xếp theo mức độ phù hợp với hồ sơ của bạn.'}</p></header>
     <section aria-label="Danh sách khuyến nghị" aria-busy={!data && !error}>
       {error ? <div className="status-panel" role="alert"><p>Chưa tải được khuyến nghị.</p><button onClick={retry}>Thử lại khuyến nghị</button></div>
         : !data ? <p role="status">Đang tải khuyến nghị…</p>

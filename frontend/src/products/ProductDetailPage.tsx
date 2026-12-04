@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { useResource } from '../useResource';
-import { ApiError, type ProductDetail } from './api';
+import { useResource } from '../shared/useResource';
+import { ApiError } from '../shared/api';
+import { type ProductDetail } from './types';
 import { ProductGallery } from './ProductGallery';
 import { Rating } from './Rating';
 import { formatPrice } from './price';

@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
-import { useResource } from '../useResource';
-import { groupTitles, type ProductPage } from './api';
-import { ProductShelfTrack } from './ProductShelfTrack';
+import { useResource } from '../shared/useResource';
+import { groupTitles } from '../products/catalogGroups';
+import { type ProductPage } from '../products/types';
+import { ProductShelfTrack } from '../products/ProductShelfTrack';
 import { HomeBanner } from './HomeBanner';
 
 /**

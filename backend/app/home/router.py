@@ -1,4 +1,4 @@
-"""Endpoint trang chủ, giữ URL hiện có cho frontend."""
+"""Endpoint riêng của trang chủ."""
 
 import logging
 from typing import Annotated
@@ -10,13 +10,13 @@ from backend.app.core.config import recommendation_demo_enabled
 from backend.app.core.db import get_connection
 from backend.app.home.schemas import HomeResponse
 from backend.app.home.service import home_feed
-from backend.app.recommendations.service import ModelUnavailable
+from backend.app.recommendations.client import ModelUnavailable
 
-router = APIRouter(prefix="/api/recommendations")
+router = APIRouter(prefix="/api/home", tags=["home"])
 logger = logging.getLogger(__name__)
 
 
-@router.get("/home", response_model=HomeResponse)
+@router.get("", response_model=HomeResponse)
 def home(
     response: Response,
     connection: Annotated[psycopg.Connection, Depends(get_connection)],

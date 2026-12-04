@@ -4,10 +4,11 @@ import '@theme-toggles/react/styles/classic.css';
 import { Gamepad2, Compass, House, Search } from 'lucide-react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { CatalogPage } from './products/CatalogPage';
-import { HomePage } from './products/HomePage';
+import { HomePage } from './home/HomePage';
 import { ProductDetailPage } from './products/ProductDetailPage';
-import { UserMenu } from './DemoProfile';
-import { RecommendationListPage } from './products/RecommendationListPage';
+import { LoginPage } from './session/LoginPage';
+import { UserAccountLink } from './session/UserAccount';
+import { RecommendationListPage } from './recommendations/RecommendationListPage';
 
 /**
  * Ghép khung giao diện, tìm kiếm, hồ sơ và các route.
@@ -40,12 +41,13 @@ export function App() {
         <Classic className="theme-toggle" toggled={theme === 'dark'} duration={400}
           aria-label="Giao diện tối" title={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
           onClick={() => selectTheme(theme === 'dark' ? 'light' : 'dark')} />
-        <UserMenu />
+        <UserAccountLink />
       </div>
     </header>
 
     <div className="store-content"><main id="main" className="container"><Routes>
       <Route path="/" element={location.search ? <Navigate replace to={`/explore${location.search}`} /> : <HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
       <Route path="/explore" element={<CatalogPage />} />
       <Route path="/recommendations" element={<RecommendationListPage />} />
       <Route path="/products/:parent_asin" element={<ProductDetailPage />} />

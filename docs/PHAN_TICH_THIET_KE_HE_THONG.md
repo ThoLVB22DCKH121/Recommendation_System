@@ -1,5 +1,7 @@
 # Phân tích và thiết kế hệ thống khuyến nghị sản phẩm
 
+> Cập nhật luồng hiện tại: `/api/home` chỉ đóng gói trang đầu từ recommendations; đã bỏ chia khuyến nghị theo danh mục và `home/repository.py`. Các mô tả chia hàng theo nhóm bên dưới là thiết kế cũ. Xem [luồng API hiện tại](LUONG_API.md).
+
 > Kiến trúc triển khai đã tách Catalog API/BFF và Recommendation Service. Xem [MICROSERVICES.md](MICROSERVICES.md) để biết ranh giới service, cấu hình và cách chạy hiện tại.
 
 > Đối chiếu kiến trúc triển khai ngày 04/12/2026. Tài liệu mô tả hệ thống đang có; các yêu cầu chưa thực hiện được ghi riêng tại mục 9.
@@ -68,9 +70,9 @@ flowchart LR
 | Thành phần | Trách nhiệm | Mã nguồn |
 |---|---|---|
 | Khung giao diện | Routing, header, tìm kiếm, theme | `frontend/src/App.tsx` |
-| Hồ sơ demo | State, menu tài khoản, sessionStorage | `frontend/src/DemoProfile.tsx` |
-| Catalog cho khách | Gọi API sản phẩm theo từng nhóm | `frontend/src/products/CatalogHome.tsx` |
-| Trang chủ cá nhân | Nhận các hàng model từ API | `frontend/src/products/HomePage.tsx` |
+| Hồ sơ demo | State, menu tài khoản, sessionStorage | `frontend/src/session/DemoProfile.tsx` |
+| Catalog cho khách | Gọi API sản phẩm theo từng nhóm | `frontend/src/home/CatalogHome.tsx` |
+| Trang chủ cá nhân | Nhận các hàng model từ API | `frontend/src/home/HomePage.tsx` |
 | Danh sách và chi tiết | Bộ lọc, phân trang, thẻ và gallery | `frontend/src/products/` |
 | `core/` | Cấu hình, connection pool, lỗi chung | `backend/app/core/` |
 | `products/` | Truy vấn catalog và trình bày metadata | `backend/app/products/` |
@@ -156,7 +158,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     U->>UI: Chọn user_id trong menu
     UI->>UI: Lưu hồ sơ vào sessionStorage
-    UI->>API: GET /api/recommendations/home?user_id=...
+    UI->>API: GET /api/home?user_id=...
     API->>M: HTTP GET /v1/ranking
     M->>M: Tính điểm, loại train, sắp giảm dần
     M-->>API: Danh sách parent_asin
@@ -202,9 +204,9 @@ Tất cả endpoint dưới đây dùng GET; hợp đồng đầy đủ có tạ
 | `/api/products` | `q, category, group, page, page_size` | `items, page, page_size, total, total_pages` |
 | `/api/products/categories` | Không | Danh sách `main_category` từ DB |
 | `/api/products/{parent_asin}` | Khóa sản phẩm | Thông tin chi tiết |
-| `/api/recommendations/demo-settings` | Không | `enabled` |
-| `/api/recommendations/demo-users` | `offset` | `users, total, next_offset` |
-| `/api/recommendations/home` | `user_id` | `sections, reason` |
+| `/api/auth/settings` | Không | `enabled` |
+| `/api/auth/users` | `offset` | `users, total, next_offset` |
+| `/api/home` | `user_id` | `sections, reason` |
 | `/api/recommendations` | `user_id, page, limit` | `items, strategy, reason, has_more` |
 
 Catalog cho phép `page_size` từ 1–100; khuyến nghị cho phép `limit` từ 1–50. Giao diện dùng 8 item/hàng và 24 item/trang.
@@ -268,5 +270,5 @@ Không có thay đổi chức năng nào được thực hiện trong lần vi�
 - [Truy vấn danh sách khuyến nghị](../backend/app/recommendations/repository.py)
 - [Điều phối trang chủ](../backend/app/home/service.py)
 - [Chọn các hàng sản phẩm](../backend/app/home/sections.py)
-- [Trang chủ cho khách](../frontend/src/products/CatalogHome.tsx)
-- [Trang chủ theo hồ sơ](../frontend/src/products/HomePage.tsx)
+- [Trang chủ cho khách](../frontend/src/home/CatalogHome.tsx)
+- [Trang chủ theo hồ sơ](../frontend/src/home/HomePage.tsx)

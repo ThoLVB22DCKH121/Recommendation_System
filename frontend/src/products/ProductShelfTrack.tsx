@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Product } from './api';
+import type { Product } from './types';
 import { ProductCard } from './ProductCard';
 
 /**

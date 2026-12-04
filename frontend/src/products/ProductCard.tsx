@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import type { Product } from './api';
+import type { Product } from './types';
 import { ProductImage } from './ProductImage';
 import { Rating } from './Rating';
 import { formatPrice } from './price';
