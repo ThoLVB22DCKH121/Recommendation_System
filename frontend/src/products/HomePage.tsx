@@ -4,6 +4,7 @@ import type { HomeFeed } from './api';
 import { ProductShelfTrack } from './ProductShelfTrack';
 import { CatalogHome } from './CatalogHome';
 import { useDemoProfile } from '../DemoProfile';
+import { HomeBanner } from './HomeBanner';
 
 /**
  * Chờ cấu hình hồ sơ trước khi tải trang chủ phù hợp.
@@ -27,7 +28,7 @@ function HomeContent({ userId }: { userId: string }) {
   const query = new URLSearchParams({ user_id: userId });
   const { data, error, retry } = useResource<HomeFeed>(`/api/recommendations/home?${query}`);
   return <div className="home-page">
-    <h1 className="home-title">Trang chủ</h1>
+    <HomeBanner />
     {error && <div className="status-panel" role="alert"><p>Chưa tải được sản phẩm trang chủ.</p><button onClick={retry}>Thử lại</button></div>}
     {!data && !error && <p role="status">Đang tải sản phẩm…</p>}
     {!data && !error && <div className="shelf-track" aria-hidden="true">{[0, 1, 2, 3].map(value => <div className="skeleton" key={value} />)}</div>}

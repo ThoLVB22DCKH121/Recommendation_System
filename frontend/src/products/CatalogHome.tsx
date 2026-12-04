@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useResource } from '../useResource';
 import { groupTitles, type ProductPage } from './api';
 import { ProductShelfTrack } from './ProductShelfTrack';
+import { HomeBanner } from './HomeBanner';
 
 /**
  * Hiển thị danh mục thông thường khi chưa chọn hồ sơ demo.
@@ -10,7 +11,7 @@ import { ProductShelfTrack } from './ProductShelfTrack';
  */
 export function CatalogHome() {
   return <div className="home-page">
-    <h1 className="home-title">Trang chủ</h1>
+    <HomeBanner />
     {Object.entries(groupTitles).map(([group, title]) => <CatalogShelf key={group} group={group} title={title} />)}
   </div>;
 }

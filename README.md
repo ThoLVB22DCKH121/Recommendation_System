@@ -11,6 +11,7 @@ Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụ
 - Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có cuộn và phân trang.
 - Đổi hồ sơ demo qua menu tài khoản.
 - Giao diện sáng/tối, hỗ trợ điện thoại.
+- Thẻ ảnh ngang bo góc: 5 thẻ/hàng desktop, 2 trên tablet, 1 trên điện thoại. Rê chuột tự chuyển ảnh mỗi 1,5 giây; rời chuột về ảnh đầu. Cảm ứng và chế độ giảm chuyển động không tự chạy.
 
 Trang chủ hiển thị mỗi danh mục chính có sản phẩm thành một hàng, theo thứ tự cố định. Các vùng xếp hạng độc lập nên một sản phẩm có thể xuất hiện ở nhiều vùng.
 Chọn hồ sơ demo qua biểu tượng tài khoản để xem hàng Dành cho bạn và các hàng danh mục.

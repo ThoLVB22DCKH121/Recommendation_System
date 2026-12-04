@@ -15,6 +15,7 @@ class ProductCard(BaseModel):
     rating_number: int
     price: Decimal | None
     image_url: str | None
+    image_urls: list[str]
 
 
 class ProductDetail(ProductCard):
@@ -37,14 +38,16 @@ def present_product(row):
     """Chuẩn bị tên và ảnh đại diện, giữ nguyên metadata gốc.
 
     Đầu vào: row: dict có images, title, parent_asin.
-    Đầu ra: Dict sao chép với image_url ưu tiên MAIN; URL HTTP(S) hoặc None; tên rỗng thay bằng parent_asin.
+    Đầu ra: Dict có ảnh chính và image_urls cho preview; mỗi ảnh chọn một URL HTTP(S), ưu tiên MAIN.
     """
     product = dict(row)
     images = sorted(product["images"], key=lambda image: image.get("variant") != "MAIN")
-    product["image_url"] = next((
-        image[key] for image in images for key in ("hi_res", "large", "thumb")
-        if isinstance(image.get(key), str) and image[key].startswith(("https://", "http://"))
-    ), None)
+    # Chỉ gửi một độ phân giải cho mỗi ảnh, tránh slideshow lặp các bản cùng ảnh.
+    urls = [next((image[key] for key in ("hi_res", "large", "thumb")
+                  if isinstance(image.get(key), str) and image[key].startswith(("https://", "http://"))),
+                 None) for image in images]
+    product["image_urls"] = list(dict.fromkeys(url for url in urls if url))
+    product["image_url"] = next(iter(product["image_urls"]), None)
     product["title"] = product["title"].strip() or product["parent_asin"]
     return product
 

@@ -20,10 +20,21 @@ class ProductPresentationTests(unittest.TestCase):
         ]})
         self.assertEqual(result["title"], "A")
         self.assertEqual(result["image_url"], "https://example.com/main")
+        self.assertEqual(result["image_urls"], ["https://example.com/main", "https://example.com/other"])
+
+    def test_preview_uses_one_url_per_image_and_removes_duplicates(self):
+        """Đầu vào: nhiều độ phân giải, ảnh trùng và URL sai. Đầu ra: mỗi ảnh một URL hợp lệ."""
+        result = present_product({"parent_asin": "A", "title": "Game", "images": [
+            {"hi_res": "https://example.com/a", "large": "https://example.com/a-small"},
+            {"large": "https://example.com/a"}, {"large": "javascript:bad"},
+            {"thumb": "https://example.com/b"},
+        ]})
+        self.assertEqual(result["image_urls"], ["https://example.com/a", "https://example.com/b"])
 
     def test_missing_image_is_null(self):
         result = present_product({"parent_asin": "A", "title": "Game", "images": []})
         self.assertIsNone(result["image_url"])
+        self.assertEqual(result["image_urls"], [])
 
     def test_invalid_pagination_is_rejected(self):
         app.dependency_overrides[get_connection] = lambda: None

@@ -67,10 +67,10 @@ export function CatalogPage() {
         <p role="status">{data ? `${data.total.toLocaleString('vi-VN')} sản phẩm` : error ? '' : 'Đang tải sản phẩm…'}</p>
       </div>
       {error ? <div className="status-panel" role="alert"><h3>Không thể tải sản phẩm</h3><p>{error.message}</p><button onClick={retry}><RotateCw aria-hidden="true" /> Thử lại</button></div>
-        : !data ? <div className="grid grid-cols-2 gap-6 md:grid-cols-4 lg:grid-cols-6" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <div className="skeleton" key={i} />)}</div>
+        : !data ? <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <div className="skeleton" key={i} />)}</div>
         : !data.items.length ? <div className="status-panel"><h3>{data.total ? 'Trang này không có sản phẩm' : 'Chưa tìm thấy sản phẩm phù hợp'}</h3><p>Thử từ khóa khác hoặc bỏ bộ lọc danh mục.</p><button onClick={() => setParams({})}>Xem tất cả sản phẩm</button></div>
         : <>
-          <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-4 lg:grid-cols-6">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">
             {data.items.map(product => <ProductCard key={product.parent_asin} product={product} backTo={backTo} />)}
           </div>
           <nav className="pagination" aria-label="Phân trang">

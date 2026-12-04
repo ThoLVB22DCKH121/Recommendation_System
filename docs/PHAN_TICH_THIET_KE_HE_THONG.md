@@ -35,7 +35,7 @@ Người vận hành thao tác ngoài website; hiện không có trang quản tr
 | NV05 | Khuyến nghị cá nhân | Tự tải khi chọn hồ sơ; có hàng “Dành cho bạn” và các hàng danh mục |
 | NV06 | Giữ thứ tự model | Không xếp lại bằng rating và không bổ sung sản phẩm phổ biến vào khuyến nghị |
 | NV07 | Đổi hồ sơ | Tải lại dữ liệu theo hồ sơ mới; giữ lựa chọn trong sessionStorage |
-| NV08 | Xem tiếp | Danh sách 24 sản phẩm/trang; 6 cột desktop, 4 cột tablet, 2 cột điện thoại |
+| NV08 | Xem tiếp | Danh sách 24 sản phẩm/trang; 5 cột desktop, 2 cột tablet, 1 cột điện thoại |
 | NV09 | Giá và đánh giá | Giá định dạng USD; thẻ giữ điểm sao, thay số lượt đánh giá bằng giá; thiếu giá ghi “Chưa có giá” |
 | NV10 | Xem tất cả khuyến nghị theo nhóm | Phải lọc danh sách model theo nhóm, giữ thứ tự rồi phân trang; **chưa hoàn thành** |
 
@@ -240,7 +240,7 @@ Triển khai công khai chưa được xác nhận. Hồ sơ demo không có cơ
 | Model | Đúng kích thước, đúng mapping, thứ tự điểm và loại train; không đọc validation/test |
 | Khuyến nghị | Không trộn phổ biến; phân trang trực tiếp theo thứ tự model |
 | Giao diện | Khách gọi catalog; chọn hồ sơ gọi model; đổi hồ sơ tải lại kết quả |
-| Trình bày | USD, giá thiếu, ảnh lỗi, sáng/tối và bố cục 6/4/2 cột |
+| Trình bày | USD, giá thiếu, ảnh lỗi, sáng/tối và bố cục 5/2/1 cột |
 | Database | Schema tạo trực tiếp; nhóm tự cập nhật; không còn cột chất lượng cũ |
 
 Backend dùng pytest và bảng tạm PostgreSQL; frontend dùng Playwright với API fixture. Kiểm thử dữ liệu thật cần được thực hiện riêng vì fixture không chứng minh model và catalog thực tế khớp nhau.

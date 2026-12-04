@@ -7,6 +7,7 @@ export interface Product {
   rating_number: number;
   price: string | null;
   image_url: string | null;
+  image_urls: string[];
 }
 
 export interface ProductDetail extends Product {

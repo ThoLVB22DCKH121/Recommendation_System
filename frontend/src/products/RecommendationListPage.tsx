@@ -48,7 +48,7 @@ function RecommendationList({ userId }: { userId: string }) {
       {error ? <div className="status-panel" role="alert"><p>Chưa tải được khuyến nghị.</p><button onClick={retry}>Thử lại khuyến nghị</button></div>
         : !data ? <p role="status">Đang tải khuyến nghị…</p>
         : !data.items.length ? <div className="status-panel"><p>Không còn sản phẩm gợi ý ở trang này.</p><button onClick={() => setParams({})}>Về trang đầu</button></div>
-        : <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-4 lg:grid-cols-6">{data.items.map(product => <ProductCard key={product.parent_asin} product={product} backTo={backTo} />)}</div>}
+        : <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">{data.items.map(product => <ProductCard key={product.parent_asin} product={product} backTo={backTo} />)}</div>}
       {data && <nav className="pagination" aria-label="Phân trang khuyến nghị">
         <button disabled={page <= 1} onClick={() => setParams({ page: String(page - 1) })}>Trang trước</button>
         <span>Trang {page.toLocaleString('vi-VN')}</span>

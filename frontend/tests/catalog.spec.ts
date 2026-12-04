@@ -5,6 +5,7 @@ const product: ProductDetail = {
   parent_asin: 'TEST001', title: 'Example Switch game', store: 'Example',
   main_category: 'Video Games', average_rating: 4.5, rating_number: 12,
   price: null, image_url: 'https://invalid.example.test/image.jpg',
+  image_urls: [],
   categories: ['Video Games', 'Nintendo Switch'], features: ['Single player'],
   description: ['Example description.'], images: [], details: { Platform: 'Nintendo Switch' },
 };
@@ -201,7 +202,8 @@ test('header navigation and actions fit desktop, tablet and mobile', async ({ pa
 
 test('home shelves open the catalog and detail returns home', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Trang chủ', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Khám phá thế giới chơi của bạn.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Khám phá ngay' })).toHaveAttribute('href', '/explore');
   await page.getByRole('link', { name: /Recommended Switch game/ }).click();
   await page.getByRole('link', { name: 'Về danh sách sản phẩm' }).click();
   await expect(page).toHaveURL('/');
@@ -398,6 +400,30 @@ test('product cards show USD prices instead of review counts', async ({ page }) 
   await expect(page.locator('.detail-price strong')).toHaveText('$14.99 USD');
 });
 
+test('wide cards preview images on hover and reset on leave', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const urls = ['https://images.example.test/a.svg', 'https://images.example.test/b.svg'];
+  await page.route('https://images.example.test/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="purple"/></svg>' }));
+  await page.route('**/api/products?*', route => route.fulfill({ json: { items: [{ ...product, image_url: urls[0], image_urls: urls }], page: 1, page_size: 24, total: 1, total_pages: 1 } }));
+  await page.goto('/explore');
+  const card = page.locator('.product-card');
+  const image = card.locator('img');
+  await expect(image).toHaveAttribute('src', urls[0]);
+  await card.hover();
+  await expect(image).toHaveAttribute('src', urls[1], { timeout: 4000 });
+  await page.mouse.move(0, 0);
+  await expect(image).toHaveAttribute('src', urls[0]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await card.hover();
+  await page.waitForTimeout(1700);
+  await expect(image).toHaveAttribute('src', urls[0]);
+  await page.mouse.move(0, 0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await card.dispatchEvent('pointerenter', { pointerType: 'touch' });
+  await page.waitForTimeout(1700);
+  await expect(image).toHaveAttribute('src', urls[0]);
+});
+
 test('shelf arrows move one product and stop at each edge without a scrollbar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -424,13 +450,13 @@ test('shelf arrows move one product and stop at each edge without a scrollbar', 
       return card.left >= bounds.left - 1 && card.right <= bounds.right + 1;
     }).map(child => child.querySelector('a')?.getAttribute('href'));
   });
-  await expect.poll(visibleCards).toEqual(Array.from({ length: 6 }, (_, i) => `/products/ARROW${i}`));
+  await expect.poll(visibleCards).toEqual(Array.from({ length: 5 }, (_, i) => `/products/ARROW${i}`));
   const step = await track.evaluate(el => el.children[1].getBoundingClientRect().left - el.children[0].getBoundingClientRect().left);
   await next.click();
   await expect.poll(() => track.evaluate(el => el.scrollLeft)).toBeGreaterThan(step - 6);
   expect(await track.evaluate(el => el.scrollLeft)).toBeLessThan(step + 6);
   await expect(previous).toBeEnabled();
-  await expect.poll(visibleCards).toEqual(Array.from({ length: 6 }, (_, i) => `/products/ARROW${i + 1}`));
+  await expect.poll(visibleCards).toEqual(Array.from({ length: 5 }, (_, i) => `/products/ARROW${i + 1}`));
   for (let i = 0; i < 8; i++) {
     const position = await track.evaluate(el => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }));
     if (position.left >= position.max - 1) break;
