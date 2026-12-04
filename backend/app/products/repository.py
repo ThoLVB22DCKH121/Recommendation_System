@@ -8,7 +8,7 @@ def list_products(connection, *, page=1, page_size=24, q=None, category=None, gr
     """
     clauses, params = [], []
     if q and q.strip():
-        # Treat SQL LIKE wildcards as literal characters entered by the user.
+        # Escape ký tự LIKE để % và _ trong từ khóa được tìm như văn bản thường.
         term = q.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_")
         clauses.append("title ILIKE %s ESCAPE '!'")
         params.append(f"%{term}%")
@@ -19,7 +19,7 @@ def list_products(connection, *, page=1, page_size=24, q=None, category=None, gr
         clauses.append('catalog_group = %s')
         params.append(group.value)
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
-    # Use one snapshot so the count and page agree during concurrent imports.
+    # Tổng số và trang dữ liệu dùng cùng snapshot, tránh lệch khi đang import.
     connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
     total = connection.execute("SELECT count(*) AS total FROM products" + where,
                                params).fetchone()["total"]

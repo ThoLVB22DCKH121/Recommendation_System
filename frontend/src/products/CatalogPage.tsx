@@ -12,6 +12,7 @@ import { SlidersHorizontal, ChevronLeft, ChevronRight, X, RotateCw } from 'lucid
  */
 export function CatalogPage() {
   const [params, setParams] = useSearchParams();
+  // URL là nguồn trạng thái bộ lọc; chuẩn hóa trước khi tạo request API.
   const q = (params.get('q') ?? '').slice(0, 200).replaceAll('\0', '');
   const category = (params.get('category') ?? '').slice(0, 200).replaceAll('\0', '');
   const group = params.get('group') ?? '';

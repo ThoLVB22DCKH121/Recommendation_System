@@ -25,7 +25,7 @@ export function App() {
   function selectTheme(next: 'light' | 'dark') {
     setTheme(next);
     document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('gameshelf-theme', next); } catch { /* Browsing still works when storage is blocked. */ }
+    try { localStorage.setItem('gameshelf-theme', next); } catch { /* Vẫn đổi theme khi trình duyệt chặn lưu trữ. */ }
   }
   return <div className="store-shell">
     <a className="skip-link" href="#main">Đến nội dung chính</a>
@@ -73,6 +73,7 @@ function GlobalSearch() {
    * Đầu ra: void; giữ bộ lọc khi đang khám phá, xóa trang cũ, đóng gợi ý và cập nhật URL.
    */
   function runSearch(term: string) {
+    // Giữ bộ lọc tại trang khám phá, nhưng bỏ trang cũ khi đổi từ khóa.
     const params = new URLSearchParams(location.pathname === '/explore' ? location.search : '');
     const value = term.trim().replaceAll('\0', '');
     if (value) params.set('q', value); else params.delete('q');

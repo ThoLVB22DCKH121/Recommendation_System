@@ -3,7 +3,7 @@
 from pathlib import Path
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -22,17 +22,8 @@ class Settings(BaseSettings):
     db_pool_max_size: int = Field(default=10, ge=1, le=100)
     cors_origins: str = 'http://localhost:5173,http://127.0.0.1:5173'
     recommendation_demo_enabled: bool = False
-    recommendation_artifacts: Path = PROJECT_DIR / 'ml/artifacts/lightgcn'
-
-    @field_validator('recommendation_artifacts')
-    @classmethod
-    def resolve_artifacts(cls, value):
-        """Cố định đường dẫn artifact, không phụ thuộc thư mục chạy lệnh.
-
-        Đầu vào: value là Path tuyệt đối hoặc tương đối từ gốc dự án.
-        Đầu ra: Path tuyệt đối tới bộ artifact; không nạp mô hình tại đây.
-        """
-        return (PROJECT_DIR / value).resolve() if not value.is_absolute() else value.resolve()
+    recommendation_service_url: str = 'http://127.0.0.1:8001'
+    recommendation_service_timeout: float = Field(default=5, gt=0, le=60)
 
     def database_options(self):
         """Chuẩn bị tham số kết nối; DATABASE_URL được ưu tiên.
@@ -56,11 +47,6 @@ def get_settings():
     Đầu ra: Settings dùng chung; cần khởi động lại app khi thay đổi cấu hình.
     """
     return Settings()
-
-
-def recommendation_artifacts():
-    """Lấy đường dẫn mô hình. Đầu vào: môi trường/.env. Đầu ra: Path tuyệt đối."""
-    return get_settings().recommendation_artifacts
 
 
 def recommendation_demo_enabled():

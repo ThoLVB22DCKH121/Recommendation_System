@@ -43,22 +43,31 @@ Các mũi tên thể hiện hành động giao diện, không phải API gọi A
 - Chọn hoặc đổi hồ sơ lưu `user_id` vào sessionStorage. Giao diện không có nút đăng xuất và không có API login/logout.
 - Hồ sơ ngoài model hiển thị thông báo và kết quả khuyến nghị rỗng.
 
-## Luồng xử lý bên trong backend
+## Luồng giữa hai service
 
 ```mermaid
-flowchart LR
-    H["API khuyến nghị trang chủ"] --> M["get_model: nạp lần đầu, dùng lại trong tiến trình"]
-    R["API danh sách khuyến nghị"] --> M
-    M --> K["rank(user_id): tính điểm lại, loại train, xếp hạng"]
-    K --> I["Danh sách parent_asin theo thứ tự"]
-    I --> DB["Ghép metadata từ PostgreSQL"]
-    DB --> HS["Nhánh trang chủ: chọn và dựng các hàng"]
-    DB --> RS["Nhánh danh sách: phân trang, tính has_more"]
-    HS --> HR["sections, reason"]
-    RS --> RR["items, strategy, reason, has_more"]
+sequenceDiagram
+    participant UI as React
+    participant API as Catalog API / BFF
+    participant REC as Recommendation Service
+    participant R as Redis
+    participant DB as PostgreSQL
+    UI->>API: API trang chủ / danh sách khuyến nghị
+    API->>REC: GET /v1/ranking?user_id=...
+    REC->>R: Đọc thứ tự theo user và phiên bản artifact
+    alt Cache miss hoặc Redis lỗi
+        REC->>REC: LightGCN tính điểm, loại train, xếp hạng
+        REC->>R: Lưu cache nếu Redis khả dụng
+    end
+    REC-->>API: parent_asins (null nếu ID lạ)
+    API->>DB: Trang danh sách: cắt trang trước; trang chủ: chọn hàng theo nhóm
+    DB-->>API: Metadata đúng thứ tự parent_asin
+    API-->>UI: Response hiện có, không đổi URL frontend
 ```
 
-Hai endpoint dùng chung model và hàm xếp hạng nhưng không gọi lẫn nhau. Kết quả tính điểm chưa được cache; mở trang chủ rồi xem thêm sẽ tính lại.
+`GET /api/recommendations/demo-users` gọi `GET /v1/users?offset=...` ở service
+khuyến nghị. Demo-settings nằm tại backend. Khách không gọi service khuyến nghị.
+Nếu service khuyến nghị lỗi/timeout, API cá nhân hóa trả 503; catalog vẫn chạy.
 
 ## Điểm cần sửa và cách tổ chức dễ hiểu hơn
 

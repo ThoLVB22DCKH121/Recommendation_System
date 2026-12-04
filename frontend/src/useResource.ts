@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getJson } from './products/api';
 
-// Ignore stale responses when filters or routes change while a request is in flight.
 /**
  * Tải JSON, hủy request cũ khi URL đổi hoặc component bị gỡ.
  * Đầu vào: url: đường dẫn API; T: kiểu dữ liệu mong đợi.
@@ -11,6 +10,7 @@ export function useResource<T>(url: string) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ url: string; data?: T; error?: Error }>({ url: '' });
   useEffect(() => {
+    // Mỗi URL/lần thử có request riêng; hủy request cũ khi đổi trang hoặc bộ lọc.
     const controller = new AbortController();
     setResult({ url });
     getJson<T>(url, controller.signal).then(
@@ -20,6 +20,7 @@ export function useResource<T>(url: string) {
     return () => controller.abort();
   }, [url, attempt]);
   return {
+    // Không hiển thị kết quả của URL trước trong lúc effect mới chưa chạy.
     data: result.url === url ? result.data : undefined,
     error: result.url === url ? result.error : undefined,
     retry: () => setAttempt(value => value + 1),

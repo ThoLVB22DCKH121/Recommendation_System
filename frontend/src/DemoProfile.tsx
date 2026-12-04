@@ -14,6 +14,7 @@ const ProfileContext = createContext<{
  */
 export function DemoProfileProvider({ children }: { children: ReactNode }) {
   const settings = useResource<{ enabled: boolean }>('/api/recommendations/demo-settings');
+  // Lưu lựa chọn trong tab hiện tại; server vẫn quyết định chế độ demo có được bật.
   const [userId, setUserId] = useState(() => {
     try { return sessionStorage.getItem('gameshelf-demo-user') || ''; } catch { return ''; }
   });
@@ -26,7 +27,7 @@ export function DemoProfileProvider({ children }: { children: ReactNode }) {
     setUserId(value);
     try {
       sessionStorage.setItem('gameshelf-demo-user', value);
-    } catch { /* The current session still works when storage is unavailable. */ }
+    } catch { /* Vẫn đổi hồ sơ bằng state khi trình duyệt chặn sessionStorage. */ }
   }
   return <ProfileContext.Provider value={{ userId: settings.data?.enabled ? userId : '', selectUser,
     enabled: settings.data?.enabled ?? false, loading: !settings.data && !settings.error,

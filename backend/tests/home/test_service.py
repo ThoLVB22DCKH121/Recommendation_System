@@ -28,9 +28,8 @@ class HomeSelectionTests(unittest.TestCase):
             'catalog_group': 'switch',
             'rating_number': 100, 'model_position': 1,
         }]
-        with patch('backend.app.home.service.get_model') as loader:
-            loader.return_value.rank.return_value = ['game']
-            loader.return_value.seen_parent_asins.return_value = []
+        with patch('backend.app.recommendations.service.get_ranked_products') as loader:
+            loader.return_value = ['game']
             feed = home_feed(connection, 'known')
         self.assertNotIn('featured', feed)
         self.assertEqual([s['id'] for s in feed['sections']], ['for-you', 'switch'])
@@ -44,10 +43,9 @@ class HomeSelectionTests(unittest.TestCase):
             for position, key in enumerate(GROUP_TITLES, 1)
         ]
         for user in (None, 'known'):
-            with self.subTest(user=user), patch('backend.app.home.service.repository') as repo, patch('backend.app.home.service.get_model') as loader:
+            with self.subTest(user=user), patch('backend.app.home.service.repository') as repo, patch('backend.app.recommendations.service.get_ranked_products') as loader:
                 repo.fetch_candidates.return_value = rows
-                loader.return_value.rank.return_value = list(GROUP_TITLES)
-                loader.return_value.seen_parent_asins.return_value = []
+                loader.return_value = list(GROUP_TITLES)
                 feed = home_feed(Mock(), user)
             expected = ['for-you', *GROUP_TITLES] if user else []
             self.assertEqual([section['id'] for section in feed['sections']], expected)
@@ -106,7 +104,7 @@ class HomeDatabaseTests(unittest.TestCase):
         for parent_asin in ('book', 'wrong-title', 'unclassified'):
             self.assertIsNone(groups[parent_asin])
         self.connection.rollback()
-        with patch('backend.app.home.service.get_model') as model:
+        with patch('backend.app.recommendations.service.get_ranked_products') as model:
             feed = home_feed(self.connection)
             model.assert_not_called()
         self.assertEqual(feed['sections'], [])
@@ -119,9 +117,8 @@ class HomeDatabaseTests(unittest.TestCase):
     def test_personal_ranking_train_affinity_and_seen_exclusion(self):
         seen = ['pc-00', 'pc-01', 'keyboard_mouse-00', 'retro-00']
         ranking = ['book', 'few-reviews', 'no-image'] + [f'headsets-{i:02}' for i in range(12)]
-        with patch('backend.app.home.service.get_model') as loader:
-            loader.return_value.rank.return_value = ranking
-            loader.return_value.seen_parent_asins.return_value = seen
+        with patch('backend.app.recommendations.service.get_ranked_products') as loader:
+            loader.return_value = ranking
             feed = home_feed(self.connection, 'known')
         self.assertEqual([s['id'] for s in feed['sections']], ['for-you', 'switch', 'headsets'])
         self.assertEqual([p['parent_asin'] for p in feed['sections'][0]['items']], ranking[:8])
@@ -132,9 +129,8 @@ class HomeDatabaseTests(unittest.TestCase):
         self.assertFalse(set(ids) & set(seen))
 
     def test_unknown_user_and_empty_catalog(self):
-        with patch('backend.app.home.service.get_model') as loader:
-            loader.return_value.rank.return_value = None
-            loader.return_value.seen_parent_asins.return_value = []
+        with patch('backend.app.recommendations.service.get_ranked_products') as loader:
+            loader.return_value = None
             self.assertEqual(home_feed(self.connection, 'unknown')['reason'], 'unknown_user')
         self.connection.rollback()
         self.connection.execute('DELETE FROM products')

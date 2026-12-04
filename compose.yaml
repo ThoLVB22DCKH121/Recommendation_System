@@ -1,4 +1,52 @@
 services:
+  api:
+    build: ./backend
+    environment:
+      PGHOST: db
+      POSTGRES_USER: ${POSTGRES_USER:-recommendation}
+      POSTGRES_DB: ${POSTGRES_DB:-recommendation}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      RECOMMENDATION_SERVICE_URL: http://recommendation:8001
+      RECOMMENDATION_DEMO_ENABLED: ${RECOMMENDATION_DEMO_ENABLED:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  recommendation:
+    build: ./services/recommendation
+    environment:
+      RECOMMENDATION_ARTIFACTS: /artifacts
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./ml/artifacts/lightgcn:/artifacts:ro
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 10
+    restart: unless-stopped
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
   db:
     image: postgres:17
     environment:

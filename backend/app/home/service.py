@@ -2,7 +2,7 @@
 
 from backend.app.home import repository
 from backend.app.home.sections import build_for_you, build_category
-from backend.app.recommendations.service import get_model
+from backend.app.recommendations import service as recommendations
 from backend.app.products.catalog_groups import GROUP_TITLES
 
 
@@ -14,17 +14,18 @@ def home_feed(connection, user_id=None):
     """
     if not user_id:
         return {'sections': [], 'reason': 'guest'}
+    # Khách đã được trả về ở trên; lấy thứ tự chung từ Redis hoặc model.
+    ranked = recommendations.get_ranked_products(user_id)
+    if ranked is None:
+        return {'sections': [], 'reason': 'unknown_user'}
+    # Chỉ mở snapshot database sau khi hoàn tất phần tính khuyến nghị.
     connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
-    ranked, seen = None, []
-    if user_id:
-        model = get_model()
-        ranked, seen = model.rank(user_id), model.seen_parent_asins(user_id)
-    rows = repository.fetch_candidates(connection, seen, ranked)
-    personal = build_for_you(rows) if ranked is not None else None
+    rows = repository.fetch_candidates(connection, ranked)
+    # Các hàng dùng cùng tập ứng viên nhưng chọn sản phẩm độc lập.
+    personal = build_for_you(rows)
     sections = [personal] if personal else []
     for key in GROUP_TITLES:
         section = build_category(rows, key)
         if section:
             sections.append(section)
-    return {'sections': sections,
-            'reason': 'known_user' if ranked is not None else 'unknown_user' if user_id else 'guest'}
+    return {'sections': sections, 'reason': 'known_user'}

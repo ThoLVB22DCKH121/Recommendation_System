@@ -1,6 +1,8 @@
 # Phân tích và thiết kế hệ thống khuyến nghị sản phẩm
 
-> Đối chiếu mã nguồn ngày 03/12/2026. Tài liệu mô tả hệ thống đang có; các yêu cầu chưa thực hiện được ghi riêng tại mục 9.
+> Kiến trúc triển khai đã tách Catalog API/BFF và Recommendation Service. Xem [MICROSERVICES.md](MICROSERVICES.md) để biết ranh giới service, cấu hình và cách chạy hiện tại.
+
+> Đối chiếu kiến trúc triển khai ngày 04/12/2026. Tài liệu mô tả hệ thống đang có; các yêu cầu chưa thực hiện được ghi riêng tại mục 9.
 
 ## 1. Mục tiêu và phạm vi
 
@@ -42,26 +44,25 @@ Người vận hành thao tác ngoài website; hiện không có trang quản tr
 1. `parent_asin` là khóa nối model, PostgreSQL và API. Không dùng `asin` của biến thể.
 2. `user_id` chỉ định hồ sơ demo; không có thông tin nhân khẩu học để cá nhân hóa.
 3. Khuyến nghị loại sản phẩm đã tương tác trong **train**. Không đọc validation/test khi phục vụ API.
-4. Sản phẩm thiếu metadata trong PostgreSQL bị bỏ qua trước phân trang.
+4. Cắt trang theo thứ tự model rồi lấy metadata từ PostgreSQL; mọi item mô hình có metadata.
 5. Hồ sơ không có trong model nhận kết quả rỗng; không thay bằng danh sách phổ biến.
 6. Các hàng chọn độc lập: cùng sản phẩm được phép xuất hiện ở “Dành cho bạn” và hàng danh mục.
 7. Catalog hiện sắp xếp ổn định theo `parent_asin`; không lọc bằng ngưỡng sao, số đánh giá hoặc ảnh.
 
 ## 3. Kiến trúc tổng thể
 
-Backend là một ứng dụng FastAPI chia theo chức năng. Model chạy trong tiến trình backend, chưa tách thành dịch vụ riêng.
+Hệ thống tách hai service FastAPI độc lập: Catalog API/BFF sở hữu PostgreSQL,
+Recommendation Service sở hữu model và Redis. Frontend chỉ gọi BFF; BFF gọi
+service khuyến nghị qua HTTP nội bộ với timeout, không nạp artifact.
 
 ```mermaid
 flowchart LR
-    U["Người truy cập"] --> UI["React + TypeScript"]
-    UI -->|"Danh sách và chi tiết"| P["products"]
-    UI -->|"Trang chủ theo hồ sơ"| H["home"]
-    UI -->|"Danh sách khuyến nghị và hồ sơ"| R["recommendations"]
-    H --> R
-    P --> DB[("PostgreSQL")]
-    H --> DB
-    R --> DB
-    R --> A["Embedding, mapping và train interactions"]
+    U[Người truy cập] --> UI[React + TypeScript]
+    UI --> BFF[Catalog API / BFF]
+    BFF --> DB[(PostgreSQL)]
+    BFF -->|HTTP| REC[Recommendation Service]
+    REC --> CACHE[(Redis)]
+    REC --> A[Embedding, mapping và train interactions]
 ```
 
 | Thành phần | Trách nhiệm | Mã nguồn |
@@ -73,18 +74,19 @@ flowchart LR
 | Danh sách và chi tiết | Bộ lọc, phân trang, thẻ và gallery | `frontend/src/products/` |
 | `core/` | Cấu hình, connection pool, lỗi chung | `backend/app/core/` |
 | `products/` | Truy vấn catalog và trình bày metadata | `backend/app/products/` |
-| `recommendations/` | Nạp artifact, tính điểm, trả danh sách model | `backend/app/recommendations/` |
+| `recommendations/` phía BFF | Gọi HTTP lấy thứ tự và ghép catalog | `backend/app/recommendations/` |
+| Recommendation Service | Nạp artifact, tính điểm và cache Redis | `services/recommendation/recommender/` |
 | `home/` | Ghép kết quả model thành các hàng | `backend/app/home/` |
 
 Router kiểm tra tham số và trả HTTP response. Repository chứa SQL. Service điều phối dữ liệu và model. Các hàm trong `home/sections.py` chọn sản phẩm cho hàng mà không truy cập DB.
 
 ## 4. Thiết kế dữ liệu
 
-[Xem phân tích cơ sở dữ liệu và đề xuất users/reviews](PHAN_TICH_CO_SO_DU_LIEU.md). Hai bảng đã được tạo ngày 04/12/2026, chưa nhập dữ liệu hoặc bổ sung API review.
+[Xem phân tích cơ sở dữ liệu và đề xuất users/reviews](PHAN_TICH_CO_SO_DU_LIEU.md). Hai bảng đã được tạo và nạp dữ liệu ngày 04/12/2026: 2.766.656 user, 4.624.614 review. Chưa bổ sung API review.
 
 ### 4.1. PostgreSQL
 
-Có ba bảng `products`, `users`, `reviews`; hai bảng sau đang rỗng. Schema được định nghĩa trong [schema.sql](../backend/schema.sql).
+Có ba bảng `products`, `users`, `reviews`; cả ba đã có dữ liệu. Schema được định nghĩa trong [schema.sql](../backend/schema.sql).
 
 | Trường | Kiểu | Ý nghĩa |
 |---|---|---|
@@ -150,12 +152,12 @@ sequenceDiagram
     actor U as Người dùng
     participant UI as React
     participant API as FastAPI
-    participant M as LightGCN
+    participant M as Recommendation Service
     participant DB as PostgreSQL
     U->>UI: Chọn user_id trong menu
     UI->>UI: Lưu hồ sơ vào sessionStorage
     UI->>API: GET /api/recommendations/home?user_id=...
-    API->>M: Lấy model và xếp hạng
+    API->>M: HTTP GET /v1/ranking
     M->>M: Tính điểm, loại train, sắp giảm dần
     M-->>API: Danh sách parent_asin
     API->>DB: Ghép metadata, giữ vị trí model
@@ -217,11 +219,11 @@ Mã lỗi chính: 404 khi sản phẩm không tồn tại; 422 khi tham số sai
 |---|---|
 | PostgreSQL | Metadata sản phẩm và nhóm suy ra |
 | Ổ đĩa | Embedding, mapping và tương tác train |
-| Bộ nhớ backend | Đối tượng model được cache theo từng tiến trình |
+| Bộ nhớ backend | Model được cache theo tiến trình Recommendation Service |
 | sessionStorage | Hồ sơ demo đang chọn trong phiên trình duyệt |
 | localStorage | Lựa chọn giao diện sáng/tối |
 
-**Chưa có Redis và chưa cache điểm hoặc danh sách xếp hạng.** Mỗi request khuyến nghị tính lại điểm. `lru_cache` chỉ tránh nạp lại model trong cùng tiến trình; nhiều worker có cache riêng.
+**Redis tùy chọn đã cache danh sách xếp hạng theo user và phiên bản artifact**, dùng chung cho trang chủ và phân trang. TTL mặc định 30 phút; cache miss hoặc Redis lỗi thì tính lại. Metadata vẫn lấy từ PostgreSQL. `lru_cache` giữ model trong tiến trình Recommendation Service; Redis chia sẻ kết quả giữa các worker. Backend gọi service qua HTTP.
 
 Backend dùng Psycopg connection pool, trả kết nối sau request, rollback khi lỗi. Truy vấn dùng tham số, tìm kiếm xử lý ký tự wildcard như ký tự thông thường. Chưa có số đo tải đồng thời để kết luận khả năng phục vụ production.
 
@@ -236,7 +238,7 @@ Triển khai công khai chưa được xác nhận. Hồ sơ demo không có cơ
 | Catalog | Tìm kiếm, lọc đúng nhóm, phân trang ổn định; sản phẩm ít sao/thiếu ảnh vẫn được duyệt |
 | Mapping | Dùng đúng `parent_asin` ngay cả khi dữ liệu có cột `asin` khác giá trị |
 | Model | Đúng kích thước, đúng mapping, thứ tự điểm và loại train; không đọc validation/test |
-| Khuyến nghị | Không trộn phổ biến; thiếu metadata không chiếm chỗ trong trang |
+| Khuyến nghị | Không trộn phổ biến; phân trang trực tiếp theo thứ tự model |
 | Giao diện | Khách gọi catalog; chọn hồ sơ gọi model; đổi hồ sơ tải lại kết quả |
 | Trình bày | USD, giá thiếu, ảnh lỗi, sáng/tối và bố cục 6/4/2 cột |
 | Database | Schema tạo trực tiếp; nhóm tự cập nhật; không còn cột chất lượng cũ |
@@ -252,7 +254,7 @@ Lần kiểm tra gần nhất ghi nhận 32 test backend đạt, 1 test import b
 | Xem tất cả khuyến nghị theo nhóm | Chuyển sang catalog và mất thứ tự model | API khuyến nghị cần nhận bộ lọc nhóm; ghép metadata, lọc nhóm, giữ thứ tự rồi phân trang |
 | Khởi tạo dữ liệu mới | Thiếu `backend/import_products.py`; schema không nhập metadata | Khôi phục importer trước khi bàn giao bản chạy từ database rỗng |
 | Tìm kiếm sau reload | Test còn ghi nhận ô tìm kiếm mất từ khóa | Đồng bộ giá trị ô nhập với tham số URL |
-| Cache kết quả model | Chưa triển khai | Chỉ bổ sung khi đo được nhu cầu; có thể cache parent_asin theo user và phiên bản model |
+| Cache kết quả model | Đã triển khai, bật qua REDIS_URL | Cache parent_asin theo user và phiên bản artifact; TTL 30 phút, Redis lỗi thì tính lại |
 | Khách mới/ID ngoài model | Chưa khuyến nghị; khách vẫn duyệt catalog | Giữ phạm vi hiện tại, chưa thêm cold-start |
 | Vận hành production | Chưa kiểm chứng tải và triển khai | Kiểm tra tải, cấu hình phục vụ frontend, HTTPS, quản lý artifact và log trước khi công khai |
 

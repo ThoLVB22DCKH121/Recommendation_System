@@ -14,6 +14,7 @@ export function ProductGallery({ images, title }: { images: string[]; title: str
   const active = images[selected] ?? null;
 
   useEffect(() => {
+    // Khóa cuộn nền khi xem ảnh lớn và khôi phục trạng thái cũ khi đóng.
     if (!zoomed) return;
     const element = dialog.current!;
     const previousOverflow = document.body.style.overflow;

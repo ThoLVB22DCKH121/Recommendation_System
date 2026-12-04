@@ -8,8 +8,9 @@ import psycopg
 
 from backend.app.core.config import recommendation_demo_enabled
 from backend.app.core.db import get_connection
+from backend.app.recommendations.client import get_demo_users
 from backend.app.recommendations.schemas import DemoSettings, DemoUsers, RecommendationPage
-from backend.app.recommendations.service import ModelUnavailable, recommend, get_model
+from backend.app.recommendations.service import ModelUnavailable, recommend
 
 router = APIRouter(prefix="/api/recommendations")
 logger = logging.getLogger(__name__)
@@ -63,10 +64,7 @@ def demo_users(
         raise HTTPException(status_code=403, detail="Dataset-user demo is disabled")
     response.headers["Cache-Control"] = "no-store"
     try:
-        users = list(get_model().user_indices)
+        return get_demo_users(offset)
     except ModelUnavailable:
         logger.exception("Demo user list unavailable")
         raise HTTPException(status_code=503, detail="Recommendation model unavailable") from None
-    end = offset + 50
-    return {"users": users[offset:end], "total": len(users),
-            "next_offset": end if end < len(users) else None}

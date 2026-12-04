@@ -103,7 +103,7 @@ erDiagram
 
 Không thêm lại `quality_score` hoặc `home_eligible`. Catalog không cần ngưỡng rating hay số review để quyết định sản phẩm được xuất hiện.
 
-### 4.2. users — đã tạo, chưa nhập dữ liệu
+### 4.2. users — đã tạo và nhập dữ liệu
 
 | Trường | Kiểu PostgreSQL | Ràng buộc/ý nghĩa |
 |---|---|---|
@@ -115,7 +115,7 @@ Nguồn ID có thể lấy từ các review được chấp nhận nhập và t�
 
 **Có trong bảng users không đồng nghĩa có trong model.** Bộ chọn hồ sơ dùng để demo khuyến nghị vẫn phải giới hạn theo mapping của model hiện hành. Không lưu `user_idx` thành thuộc tính cố định của user vì chỉ số này phụ thuộc phiên bản artifact.
 
-### 4.3. reviews — đã tạo, chưa nhập dữ liệu
+### 4.3. reviews — đã tạo và nhập dữ liệu
 
 | Trường | Kiểu PostgreSQL | Ràng buộc/ý nghĩa |
 |---|---|---|
@@ -207,7 +207,7 @@ Bảng `reviews` phục vụ nội dung và lịch sử đánh giá; model hiệ
 - Chưa gán `split=train/val/test` cho review bằng suy đoán. Dữ liệu đã xử lý của model có thể gộp nhiều review thành một tương tác.
 - Nhập review mới không làm embedding tự thay đổi.
 - Chưa lưu điểm LightGCN hoặc kết quả xếp hạng vào PostgreSQL.
-- Redis chưa cần thiết cho việc thêm hai bảng này.
+- Redis cache thứ tự khuyến nghị; không lưu dữ liệu users/reviews thay PostgreSQL.
 
 ## 9. Trạng thái triển khai
 
@@ -215,10 +215,14 @@ Bảng `reviews` phục vụ nội dung và lịch sử đánh giá; model hiệ
 
 **Đã bổ sung:** `users`, `reviews`, khóa ngoại và index phục vụ hai hướng xem review.
 
-**Chưa thực hiện:** importer chạy lại an toàn, nhập dữ liệu và API/giao diện review.
+**Đã nhập ngày 04/12/2026:** 4.624.614 review và 2.766.656 user bằng `python -m backend.import_reviews`. Toàn bộ 4.624.615 dòng nguồn đã được kiểm tra; dòng 1.722.913 có `helpful_vote = -1` bị loại. Không có review thiếu sản phẩm tương ứng.
 
-**Chưa bổ sung:** tài khoản xác thực, thông tin cá nhân giả, bảng đơn hàng, tính lại rating tổng hợp, cache Redis hoặc huấn luyện online.
+Lượt chạy tiếp bỏ qua 4.354.999 review đã có và thêm 269.615 review. Tổng số đã được đối chiếu trực tiếp trong PostgreSQL; 137.269 sản phẩm được giữ nguyên. Báo cáo local: `work/review-import/20261204-finish/` (không đưa lên Git).
 
-Trước khi triển khai cần thống kê toàn bộ nguồn để biết số review/user, tỷ lệ không khớp catalog, phân bố giá trị và bản ghi trùng. Không dùng kết quả mẫu 1.000 dòng làm kết luận cho toàn bộ dữ liệu.
+**Chưa thực hiện:** API/giao diện review.
 
-Schema nằm trong `backend/schema.sql` và đã áp dụng vào database hiện tại. Kiểm thử backend đạt 42 test, gồm khóa ngoại, dữ liệu không hợp lệ, trùng source_key và quy tắc không xóa dây chuyền. Chưa nhập review; dữ liệu sản phẩm hiện có được giữ nguyên.
+**Chưa bổ sung:** tài khoản xác thực, thông tin cá nhân giả, bảng đơn hàng, tính lại rating tổng hợp, huấn luyện online.
+
+Importer kiểm tra toàn bộ dòng nguồn và chống nhập lại theo SHA-256 file + số dòng; không gộp các review ở những dòng khác nhau chỉ vì trùng nội dung.
+
+Schema nằm trong `backend/schema.sql` và đã áp dụng vào database hiện tại. Kiểm thử backend đạt 42 test, gồm khóa ngoại, dữ liệu không hợp lệ, trùng source_key và quy tắc không xóa dây chuyền. Dữ liệu sản phẩm hiện có được giữ nguyên. Sau tối ưu bỏ qua dòng đã nhập, 10 kiểm thử importer đều đạt, gồm kiểm thử PostgreSQL và nhập lại không nhân đôi dữ liệu.

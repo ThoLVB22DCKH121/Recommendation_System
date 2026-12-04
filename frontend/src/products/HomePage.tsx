@@ -23,8 +23,9 @@ export function HomePage() {
  * Đầu ra: JSX trang chủ cùng trạng thái tải, lỗi và thử lại.
  */
 function HomeContent({ userId }: { userId: string }) {
-  const query = userId ? `?${new URLSearchParams({ user_id: userId })}` : '';
-  const { data, error, retry } = useResource<HomeFeed>(`/api/recommendations/home${query}`);
+  // HomePage chỉ dựng component này sau khi đã có hồ sơ demo.
+  const query = new URLSearchParams({ user_id: userId });
+  const { data, error, retry } = useResource<HomeFeed>(`/api/recommendations/home?${query}`);
   return <div className="home-page">
     <h1 className="home-title">Trang chủ</h1>
     {error && <div className="status-panel" role="alert"><p>Chưa tải được sản phẩm trang chủ.</p><button onClick={retry}>Thử lại</button></div>}

@@ -17,6 +17,7 @@ export function ProductDetailPage() {
   const { parent_asin = '' } = useParams();
   const location = useLocation();
   const proposedBack = location.state?.backTo;
+  // Chỉ cho quay về các trang danh sách nội bộ, không nhận URL ngoài từ state.
   const backTo = typeof proposedBack === 'string' && (proposedBack === '/' || proposedBack.startsWith('/?') || proposedBack === '/explore' || proposedBack.startsWith('/explore?') || proposedBack === '/recommendations' || proposedBack.startsWith('/recommendations?')) ? proposedBack : '/';
   const { data, error, retry } = useResource<ProductDetail>(`/api/products/${encodeURIComponent(parent_asin)}`);
   useEffect(() => { window.scrollTo(0, 0); }, [parent_asin]);
@@ -40,10 +41,12 @@ export function ProductDetailPage() {
 function ProductContent({ data }: { data: ProductDetail }) {
   const [expanded, setExpanded] = useState(false);
   const price = formatPrice(data.price);
+  // Metadata ảnh có thể thiếu URL; chọn độ phân giải tốt nhất và loại URL trùng.
   const images = [...new Set([data.image_url, ...data.images.map(image =>
     [image.hi_res, image.large, image.thumb].find(value => typeof value === 'string' && /^https?:\/\//.test(value)))
   ].filter((value): value is string => typeof value === 'string' && /^https?:\/\//.test(value)))];
   const categories = [...new Set(data.categories.filter(value => value.trim()))];
+  // Bỏ nội dung trắng để không dựng các khối mô tả/đặc điểm rỗng.
   const features = data.features.filter(value => value.trim());
   const description = data.description.filter(value => value.trim()).join('\n\n');
   const longDescription = description.length > 700;

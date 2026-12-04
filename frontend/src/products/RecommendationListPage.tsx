@@ -26,6 +26,7 @@ export function RecommendationListPage() {
 function RecommendationList({ userId }: { userId: string }) {
   const [params, setParams] = useSearchParams();
   const previousUser = useRef(userId);
+  // Đổi hồ sơ phải dùng trang 1 ngay, tránh gửi request cho trang của hồ sơ trước.
   const requested = Number(params.get('page') ?? 1);
   const changedUser = previousUser.current !== userId;
   const page = !changedUser && Number.isInteger(requested) && requested >= 1 && requested <= 1000000 ? requested : 1;
@@ -36,6 +37,7 @@ function RecommendationList({ userId }: { userId: string }) {
     }
   }, [userId, setParams]);
   useEffect(() => { window.scrollTo(0, 0); }, [page, userId]);
+  // API chịu trách nhiệm xếp hạng; giao diện giữ nguyên thứ tự items nhận được.
   const query = new URLSearchParams({ user_id: userId, limit: '24', page: String(page) });
   const { data, error, retry } = useResource<RecommendationPage>(`/api/recommendations?${query}`);
   const backTo = `/recommendations?page=${page}`;

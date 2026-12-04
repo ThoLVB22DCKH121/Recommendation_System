@@ -12,3 +12,6 @@ frontend/playwright-report/
 
 # Raw metadata stays local; it exceeds the remote Git file-size limit.
 ml/metadata/*.jsonl
+
+# Local review import reports (may contain millions of rejected row references).
+work/review-import/

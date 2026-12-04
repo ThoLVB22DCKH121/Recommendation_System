@@ -10,7 +10,7 @@ import psycopg
 from pydantic import ValidationError
 from psycopg_pool import PoolTimeout
 
-from backend.app.core.config import Settings, PROJECT_DIR, get_settings, recommendation_demo_enabled
+from backend.app.core.config import Settings, get_settings, recommendation_demo_enabled
 from backend.app.core.db import get_connection, create_pool
 from backend.app.core.errors import database_error_handler
 from backend.app.main import app, lifespan
@@ -31,12 +31,6 @@ def test_settings_precedence_and_validation(monkeypatch, tmp_path):
     with pytest.raises(ValidationError):
         Settings(_env_file=env)
 
-
-def test_artifact_path_is_independent_of_working_directory(monkeypatch, tmp_path):
-    """Đầu vào: thư mục chạy khác và artifact tương đối. Đầu ra: đường dẫn tính từ gốc dự án."""
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv('RECOMMENDATION_ARTIFACTS', 'ml/artifacts/lightgcn')
-    assert Settings(_env_file=None).recommendation_artifacts == PROJECT_DIR / 'ml/artifacts/lightgcn'
 
 
 def test_lifespan_opens_and_closes_pool():

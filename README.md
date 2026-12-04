@@ -19,7 +19,7 @@ Chưa chọn hồ sơ: gọi API `/api/products` theo từng danh mục để du
 Tạm thời chưa khuyến nghị cho hồ sơ ngoài mô hình.
 Mỗi hàng giữ thứ tự LightGCN, không lọc rating hay thêm sản phẩm phổ biến.
 Model, metadata và API liên kết sản phẩm bằng `parent_asin`, không dùng `asin` của biến thể.
-Sản phẩm thiếu metadata hoặc đã tương tác trong train được bỏ qua.
+Mọi item của model có metadata; chỉ loại sản phẩm đã tương tác trong train. Phân trang trực tiếp theo thứ tự model.
 “Xem tất cả” mở danh mục để duyệt sản phẩm.
 
 API `/api/recommendations/home` trả các hàng trong một lần gọi.
@@ -45,36 +45,42 @@ train. Đây là hồ sơ demo từ dữ liệu Amazon, chưa phải đăng nh�
 | Thành phần | Công nghệ | Thư mục |
 | --- | --- | --- |
 | Giao diện | React, TypeScript, Vite, Tailwind CSS | `frontend/` |
-| API | FastAPI | `backend/app/` |
+| Catalog API / BFF | FastAPI, HTTPX | `backend/app/` |
+| Recommendation Service | FastAPI, NumPy, Redis | `services/recommendation/` |
 | Dữ liệu sản phẩm | PostgreSQL | Cấu hình trong `compose.yaml` |
 | Mô hình khuyến nghị | LightGCN, NumPy | `ml/artifacts/lightgcn/` |
 
-Backend: `app/core/` chứa settings, pool và lỗi chung; `products/` quản lý catalog;
-`recommendations/` phục vụ LightGCN; `home/` chia riêng router, schema, SQL,
-điều phối và logic chọn hàng. Kiểm thử nằm trong `backend/tests/`, dependency trong
-`backend/pyproject.toml`, cấu hình riêng của máy trong `backend/.env`.
+Hai service triển khai độc lập và gọi nhau qua HTTP. Backend giữ PostgreSQL,
+API cho frontend và việc ghép metadata; Recommendation Service giữ model,
+mapping và Redis. Frontend vẫn chỉ gọi backend trên cổng 8000.
+
+```mermaid
+flowchart LR
+    UI[React] --> API[Catalog API / BFF :8000]
+    API --> DB[(PostgreSQL)]
+    API -->|HTTP| REC[Recommendation Service :8001]
+    REC --> R[(Redis)]
+    REC --> A[Embedding + mapping + train]
+```
 
 ## Chạy trên máy
 
 Cần có Python, Node.js và Docker Desktop. Chạy các lệnh sau bằng PowerShell
 tại thư mục gốc dự án.
 
-**1. Cài backend và khởi động cơ sở dữ liệu**
+**1. Khởi động các service**
+
+Tạo `backend/.env` từ `.env.example` nếu chưa có, đặt `POSTGRES_PASSWORD` và
+`RECOMMENDATION_DEMO_ENABLED=true` để chọn hồ sơ demo. Giữ nguyên file `.env` đã có.
+Mở Docker Desktop rồi chạy:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -e './backend[dev]'
-# Chỉ sao chép nếu chưa có file backend/.env.
-Copy-Item backend/.env.example backend/.env
+docker compose --env-file backend/.env up -d --build --wait
 ```
 
-Trong `backend/.env`, đặt `POSTGRES_PASSWORD` và đổi `RECOMMENDATION_DEMO_ENABLED=true`
-để sử dụng danh sách chọn người dùng. Mở Docker Desktop, rồi chạy:
-
-```powershell
-docker compose --env-file backend/.env up -d --wait db
-.\.venv\Scripts\python -m uvicorn backend.app.main:app --port 8000
-```
+Compose chạy `api`, `recommendation`, `db`, `redis`. Volume PostgreSQL hiện tại
+được giữ nguyên; chỉ service khuyến nghị được gắn artifact ở chế độ chỉ đọc.
+Không chạy thêm Uvicorn local trên cùng cổng khi đang dùng Compose.
 
 **2. Mở terminal khác để chạy giao diện**
 
@@ -88,7 +94,8 @@ Truy cập **http://127.0.0.1:5173**. Tài liệu API: http://127.0.0.1:8000/doc
 
 Docker tự chạy `backend/schema.sql` khi khởi tạo volume PostgreSQL mới.
 Schema tạo ba bảng `products`, `users`, `reviews`, cùng khóa ngoại và index.
-Hai bảng `users`, `reviews` đã được tạo trên database hiện tại nhưng chưa nhập dữ liệu.
+Database local đã nạp 2.766.656 user và 4.624.614 review ngày 04/12/2026.
+Một dòng có `helpful_vote = -1` bị loại; không có review thiếu sản phẩm tương ứng.
 Volume đã có dữ liệu không tự chạy lại script khởi tạo. Đổi quy tắc phân nhóm cần
 cập nhật biểu thức cột trong database hiện có. Đổi `.env` cần khởi động lại API.
 
@@ -96,6 +103,58 @@ cập nhật biểu thức cột trong database hiện có. Đổi `.env` cần 
 Metadata lớn không được lưu trên Git. Hiện thiếu `backend/import_products.py`,
 nên bản clone mới chưa có công cụ nhập dữ liệu; cần khôi phục công cụ này hoặc
 khôi phục cơ sở dữ liệu đã có. Giữ đầy đủ bộ tệp mô hình trong `ml/artifacts/lightgcn/`.
+
+## Chạy Python local và kiểm thử
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -e './backend[dev]' -e './services/recommendation[dev]'
+```
+
+Dừng hai container `api`, `recommendation` nếu đang chạy. Tạo
+`services/recommendation/.env` từ `.env.example` nếu chưa có; khởi động `db`, `redis`.
+Mở hai terminal tại gốc repo:
+
+```powershell
+.\.venv\Scripts\python -m uvicorn recommender.main:app --port 8001
+# Terminal khác:
+.\.venv\Scripts\python -m uvicorn backend.app.main:app --port 8000
+```
+
+## Nhập review
+
+Sau khi PostgreSQL có dữ liệu sản phẩm, chạy tại thư mục gốc:
+
+```powershell
+.\.venv\Scripts\python -m backend.import_reviews
+```
+
+Lệnh đọc `ml/metadata/Video_Games.jsonl` từng dòng, nhập theo lô 5.000 dòng nguồn.
+Chỉ thêm review có `parent_asin` tồn tại; tự thêm `user_id` tương ứng.
+Khóa nguồn là SHA-256 file kết hợp số dòng, nên chạy lại cùng file không nhân đôi review.
+Review cùng user/sản phẩm ở các dòng khác nhau vẫn được giữ.
+
+Báo cáo nằm trong `work/review-import/<thời điểm chạy>/`: `summary.json` chứa thống kê,
+`rejected.jsonl` ghi số dòng và lý do không nhập. Không chỉnh file nguồn khi đang nhập.
+Các lô đã commit được giữ nếu bị gián đoạn; chạy lại để tiếp tục an toàn.
+Importer không sửa thống kê sản phẩm hoặc artifact LightGCN.
+
+## Cache khuyến nghị bằng Redis
+
+Redis thuộc Recommendation Service. Compose đã cấu hình kết nối nội bộ.
+Khi chạy Python local, cấu hình `REDIS_URL` trong `services/recommendation/.env`;
+để trống để tắt cache. Backend chỉ cần `RECOMMENDATION_SERVICE_URL` và timeout HTTP.
+
+Trang chủ và phân trang dùng chung danh sách `parent_asin` đã xếp hạng theo user.
+TTL mặc định 1.800 giây (`RECOMMENDATION_CACHE_TTL`); timeout Redis 0,2 giây
+(`REDIS_TIMEOUT_SECONDS`). Cache miss hoặc Redis lỗi thì tính từ model.
+Thông tin sản phẩm vẫn đọc từ PostgreSQL; không cache toàn bộ response.
+
+Key gồm phiên bản cách xếp hạng, SHA-256 của bộ artifact và user ID. Thay artifact
+khi service khuyến nghị đã dừng rồi khởi động lại service này để nạp model và dùng key mới. Key cũ tự hết hạn.
+Redis local giới hạn cache 256 MB, loại key theo `allkeys-lru`, không lưu bền;
+chỉ mở cổng trên localhost. Production dùng mạng riêng, không công khai Redis.
+Nhiều request miss cùng lúc có thể tính trùng; chưa có khóa phân tán.
 
 ## Kiểm tra
 
@@ -110,10 +169,11 @@ Tại thư mục gốc:
 
 ```powershell
 .\.venv\Scripts\python -m pytest backend/tests
+.\.venv\Scripts\python -m pytest services/recommendation/tests
 ```
 
 Kiểm thử PostgreSQL cần `TEST_DATABASE_URL`; dữ liệu thử nằm trong bảng tạm.
-Kiểm thử import được đánh dấu bỏ qua vì hiện thiếu công cụ nhập dữ liệu.
+Kiểm thử importer sản phẩm được đánh dấu bỏ qua vì hiện thiếu công cụ nhập dữ liệu.
 
 ## Phạm vi demo
 
@@ -121,6 +181,8 @@ Chưa có thanh toán, đăng nhập xác thực hoặc cập nhật mô hình t
 Khi đưa website lên môi trường công khai, tắt `RECOMMENDATION_DEMO_ENABLED`.
 
 ## Tài liệu thiết kế
+
+[Kiến trúc microservices và vận hành](docs/MICROSERVICES.md).
 
 [Xem phân tích và thiết kế hệ thống](docs/PHAN_TICH_THIET_KE_HE_THONG.md): nghiệp vụ, kiến trúc, dữ liệu, API, sơ đồ luồng và các phần chưa hoàn thiện.
 

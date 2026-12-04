@@ -14,6 +14,7 @@ export function ProductShelfTrack({ products, backTo }: { products: Product[]; b
   const [edges, setEdges] = useState({ previous: false, next: false });
 
   useEffect(() => {
+    // Đổi danh sách thì về đầu hàng; theo dõi cuộn/resize để bật tắt hai mũi tên.
     const element = track.current;
     if (!element) return;
     element.scrollLeft = 0;
@@ -40,6 +41,7 @@ export function ProductShelfTrack({ products, backTo }: { products: Product[]; b
     const element = track.current;
     if (!element || element.children.length < 2) return;
     const first = element.children[0].getBoundingClientRect();
+    // Khoảng cách giữa hai thẻ đã gồm gap CSS, nên mỗi lần bấm dịch đúng một item.
     const second = element.children[1].getBoundingClientRect();
     element.scrollBy({
       left: direction * (second.left - first.left),
