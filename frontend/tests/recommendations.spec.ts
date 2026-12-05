@@ -24,14 +24,14 @@ test('personalized list paginates, preserves the return page and resets after ch
   await page.getByRole('link', { name: 'Về danh sách sản phẩm' }).click();
   await expect(page).toHaveURL(/\/recommendations\?page=2/);
   await expect(page.getByRole('link', { name: /Example Switch game/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Tài khoản', exact: true }).click();
+  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await page.getByRole('button', { name: 'other', exact: true }).click();
   await expect(page).toHaveURL('/');
   await page.getByRole('link', { name: 'Xem thêm gợi ý' }).click();
   await expect(page).toHaveURL(/\/recommendations$/);
   await expect(page.getByRole('link', { name: /First page recommendation/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Trang trước' })).toBeDisabled();
-  await page.getByRole('link', { name: 'Tài khoản', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Tài khoản', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('gameshelf-demo-user'))).toBe('other');
 });

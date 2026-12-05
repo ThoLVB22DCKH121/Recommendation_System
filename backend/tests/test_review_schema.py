@@ -26,35 +26,27 @@ def connection():
         yield conn
 
 
-def add_review(connection, source_key='file-v1:1', user_id='demo-user',
+def add_review(connection, user_id='demo-user',
                parent_asin='parent-product', rating=4.5, helpful_vote=0):
     """Đầu vào: kết nối và giá trị review. Đầu ra: ID mới; chỉ ghi vào bảng tạm của test."""
     return connection.execute(
-        "INSERT INTO reviews (source_key, user_id, parent_asin, rating, reviewed_at, "
-        "helpful_vote, verified_purchase) VALUES (%s, %s, %s, %s, "
+        "INSERT INTO reviews (user_id, parent_asin, rating, reviewed_at, "
+        "helpful_vote, verified_purchase) VALUES (%s, %s, %s, "
         "'2024-01-01T00:00:00Z', %s, true) RETURNING review_id",
-        (source_key, user_id, parent_asin, rating, helpful_vote),
+        (user_id, parent_asin, rating, helpful_vote),
     ).fetchone()[0]
 
 
 def test_review_identity_allows_multiple_reviews_per_user_product(connection):
     """Đầu vào: hai dòng nguồn cùng user, sản phẩm và thời gian. Đầu ra: hai ID riêng, liên kết đúng parent_asin."""
     first = add_review(connection)
-    second = add_review(connection, source_key='file-v1:2')
+    second = add_review(connection)
     assert first != second
     rows = connection.execute(
         "SELECT r.review_id, p.parent_asin, u.user_id FROM reviews r "
         "JOIN products p USING (parent_asin) JOIN users u USING (user_id) ORDER BY r.review_id"
     ).fetchall()
     assert rows == [(first, 'parent-product', 'demo-user'), (second, 'parent-product', 'demo-user')]
-
-
-def test_same_source_record_is_rejected(connection):
-    """Đầu vào: nhập lại cùng source_key. Đầu ra: lỗi UNIQUE, review cũ còn nguyên."""
-    add_review(connection)
-    with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
-        add_review(connection)
-    assert connection.execute('SELECT count(*) FROM reviews').fetchone()[0] == 1
 
 
 @pytest.mark.parametrize('values', [
@@ -68,10 +60,10 @@ def test_review_requires_existing_user_and_parent_product(connection, values):
 
 
 @pytest.mark.parametrize('values', [
-    {'rating': 0}, {'rating': 6}, {'helpful_vote': -1}, {'source_key': ' '},
+    {'rating': 0}, {'rating': 6}, {'helpful_vote': -1},
 ])
 def test_invalid_review_values_are_rejected(connection, values):
-    """Đầu vào: rating, số phiếu hoặc khóa nguồn sai. Đầu ra: lỗi CHECK."""
+    """Đầu vào: rating hoặc số phiếu sai. Đầu ra: lỗi CHECK."""
     with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
         add_review(connection, **values)
 

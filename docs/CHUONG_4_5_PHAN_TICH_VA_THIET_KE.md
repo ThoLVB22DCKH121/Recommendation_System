@@ -320,7 +320,6 @@ classDiagram
 
     class Review {
         +review_id
-        +source_key
         +rating
         +title
         +text
@@ -639,7 +638,6 @@ erDiagram
 
     REVIEWS {
         bigint review_id PK "IDENTITY"
-        text source_key UK
         text user_id FK
         text parent_asin FK
         numeric rating
@@ -683,14 +681,13 @@ erDiagram
 |---|---|---|---|
 | `user_id` | `TEXT` | `PRIMARY KEY`, `CHECK (length(trim(user_id)) > 0)` | Mã định danh người dùng trong dữ liệu nguồn. |
 
-3. **Bảng `reviews`:** Lưu trữ lịch sử đánh giá sản phẩm của người dùng. Trường `source_key` được thiết kế duy nhất (`UNIQUE`) nhằm hỗ trợ quá trình nhập dữ liệu có thể chạy lại an toàn (idempotent) mà không tạo bản ghi trùng lặp. Các khóa ngoại áp dụng `ON DELETE RESTRICT` để bảo vệ tính toàn vẹn lịch sử đánh giá.
+3. **Bảng `reviews`:** Lưu lịch sử đánh giá, định danh bằng `review_id`. Khóa ngoại áp dụng `ON DELETE RESTRICT`. Bảng không chống nhập lại dòng nguồn.
 
 *Bảng 5.5: Đặc tả cấu trúc bảng `reviews`*
 
 | Tên cột | Kiểu PostgreSQL | Ràng buộc | Ý nghĩa |
 |---|---|---|---|
 | `review_id` | `BIGINT` | `GENERATED ALWAYS AS IDENTITY PRIMARY KEY` | Khóa chính nội bộ tự tăng. |
-| `source_key` | `TEXT` | `NOT NULL`, `UNIQUE`, `CHECK (length(trim(source_key)) > 0)` | Khóa kỹ thuật nhận diện dòng dữ liệu nguồn. |
 | `user_id` | `TEXT` | `NOT NULL`, `REFERENCES users(user_id) ON DELETE RESTRICT` | Khóa ngoại tham chiếu người viết đánh giá. |
 | `parent_asin` | `TEXT` | `NOT NULL`, `REFERENCES products(parent_asin) ON DELETE RESTRICT` | Khóa ngoại tham chiếu sản phẩm. |
 | `rating` | `NUMERIC(3,2)` | `NOT NULL`, `CHECK (rating BETWEEN 1 AND 5)` | Điểm đánh giá (1–5 sao). |

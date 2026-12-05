@@ -60,7 +60,6 @@ erDiagram
 
     REVIEWS {
         bigint review_id PK
-        text source_key UK
         text user_id FK
         text parent_asin FK
         numeric rating
@@ -120,7 +119,6 @@ Nguồn ID có thể lấy từ các review được chấp nhận nhập và t�
 | Trường | Kiểu PostgreSQL | Ràng buộc/ý nghĩa |
 |---|---|---|
 | `review_id` | BIGINT GENERATED ALWAYS AS IDENTITY | Khóa chính nội bộ do PostgreSQL tạo |
-| `source_key` | TEXT | NOT NULL, UNIQUE; nhận diện dòng nguồn để nhập lại không tạo bản sao |
 | `user_id` | TEXT | NOT NULL, khóa ngoại tới `users.user_id` |
 | `parent_asin` | TEXT | NOT NULL, khóa ngoại tới `products.parent_asin` |
 | `rating` | NUMERIC(3,2) | NOT NULL, CHECK từ 1 đến 5 |
@@ -132,7 +130,6 @@ Nguồn ID có thể lấy từ các review được chấp nhận nhập và t�
 
 `review_id` không tồn tại trong file nguồn; nó chỉ định danh bản ghi sau khi nhập.
 
-`source_key` là trường kỹ thuật để importer nhận ra cùng một dòng khi chạy lại. Phương án đơn giản: mã phiên bản file bất biến kết hợp số dòng. Có thể dùng checksum của file làm mã phiên bản. Cách này chống nhập lại **cùng phiên bản file**, không tự nhận diện review trùng giữa hai bản dữ liệu khác nhau.
 
 Không đặt UNIQUE cho `(user_id, parent_asin)` hoặc `(user_id, parent_asin, reviewed_at)` khi chưa xác minh toàn bộ nguồn. Cũng không tự gộp hai review chỉ vì cùng nội dung.
 
@@ -146,7 +143,6 @@ Không đặt UNIQUE cho `(user_id, parent_asin)` hoặc `(user_id, parent_asin,
 | Index catalog hiện có | `products(catalog_group, parent_asin)` | Lọc nhóm, thứ tự ổn định |
 | Khóa chính user | `users(user_id)` | Định danh hồ sơ |
 | Khóa chính review | `reviews(review_id)` | Định danh từng review |
-| Khóa nguồn duy nhất | `reviews(source_key)` | Tránh nhập lại cùng dòng nguồn |
 | Index review theo sản phẩm | `reviews(parent_asin, reviewed_at DESC, review_id DESC)` | Review mới nhất của sản phẩm |
 | Index review theo user | `reviews(user_id, reviewed_at DESC, review_id DESC)` | Lịch sử review của hồ sơ |
 
@@ -164,7 +160,7 @@ flowchart TD
     R["Đọc từng dòng review"] --> V{"Dữ liệu hợp lệ và có sản phẩm?"}
     V -->|"Không"| E["Ghi báo cáo dòng chưa nhập và lý do"]
     V -->|"Có"| U["Thêm user_id nếu chưa có"]
-    U --> I["Nhập reviews theo source_key"]
+    U --> I["Thêm review với review_id tự tăng"]
     DBP --> V
     I --> C["Đối soát số dòng nhập, đã có và chưa nhập"]
 ```
@@ -175,7 +171,7 @@ flowchart TD
 4. Chuyển timestamp bằng đơn vị mili giây, ví dụ `to_timestamp(timestamp / 1000.0)`.
 5. Với sản phẩm chưa có trong catalog: ghi nhận để đối soát, không tạo sản phẩm giả và không bỏ âm thầm.
 6. Thêm user rồi review trong transaction của từng lô.
-7. Khi gặp `source_key` đã có, bỏ qua dòng đã nhập. Nếu file thay đổi phiên bản, cần đối soát riêng trước khi nhập tiếp.
+7. Không nhập lại toàn bộ nguồn mà chưa đối soát: mỗi lần thêm sẽ tạo review mới.
 
 File nguồn hiện không cung cấp currency cho từng review và review không phải giao dịch mua hàng. Không suy ra giá mua, số lượng mua hoặc đơn hàng từ review.
 
@@ -223,6 +219,6 @@ Lượt chạy tiếp bỏ qua 4.354.999 review đã có và thêm 269.615 revie
 
 **Chưa bổ sung:** tài khoản xác thực, thông tin cá nhân giả, bảng đơn hàng, tính lại rating tổng hợp, huấn luyện online.
 
-Importer kiểm tra toàn bộ dòng nguồn và chống nhập lại theo SHA-256 file + số dòng; không gộp các review ở những dòng khác nhau chỉ vì trùng nội dung.
+Importer review trước đây đã bị xóa. Schema hiện tại không có cơ chế chống nhập lại dòng nguồn.
 
-Schema nằm trong `backend/schema.sql` và đã áp dụng vào database hiện tại. Kiểm thử backend đạt 42 test, gồm khóa ngoại, dữ liệu không hợp lệ, trùng source_key và quy tắc không xóa dây chuyền. Dữ liệu sản phẩm hiện có được giữ nguyên. Sau tối ưu bỏ qua dòng đã nhập, 10 kiểm thử importer đều đạt, gồm kiểm thử PostgreSQL và nhập lại không nhân đôi dữ liệu.
+Schema nằm trong `backend/schema.sql`; review dùng `review_id` tự tăng, giữ khóa ngoại và các ràng buộc rating, helpful_vote.

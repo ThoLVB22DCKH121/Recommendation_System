@@ -20,11 +20,14 @@ test('recommendations load automatically and demo identity persists across reloa
   await expect(section.getByRole('heading', { name: 'Dành cho bạn' })).toBeVisible();
   await page.reload();
   await expect(section.getByRole('heading', { name: 'Dành cho bạn' })).toBeVisible();
-  await page.getByRole('link', { name: 'Tài khoản', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Tài khoản', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Tài khoản: known', exact: true })).toBeVisible();
+  await expect(page.getByText('Đổi người dùng', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await page.getByRole('button', { name: 'new', exact: true }).click();
   await expect(page.getByText(/Hồ sơ chưa có trong mô hình/)).toBeVisible();
-  await page.getByRole('link', { name: 'Tài khoản', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  await expect(page).toHaveURL('/login');
   await page.getByRole('button', { name: 'known', exact: true }).click();
   await expect(section.getByRole('heading', { name: 'Dành cho bạn' })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('gameshelf-demo-user'))).toBe('known');
@@ -32,6 +35,7 @@ test('recommendations load automatically and demo identity persists across reloa
   await expect(page).toHaveURL('/login');
   await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('gameshelf-demo-user'))).toBeNull();
+  await expect(page.getByRole('img', { name: 'Tài khoản: known', exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toHaveCount(0);

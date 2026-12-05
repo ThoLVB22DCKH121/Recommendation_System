@@ -14,7 +14,7 @@ Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụ
 - Thẻ ảnh ngang bo góc: 5 thẻ/hàng desktop, 2 trên tablet, 1 trên điện thoại. Rê chuột tự chuyển ảnh mỗi 1,5 giây; rời chuột về ảnh đầu. Cảm ứng và chế độ giảm chuyển động không tự chạy.
 
 Trang chủ khách hiển thị các hàng danh mục từ catalog. Trang chủ đã đăng nhập hiển thị hàng Dành cho bạn, giữ nguyên thứ tự model; không chia khuyến nghị theo danh mục.
-Bấm Đăng nhập ở góc trang → chọn user trong danh sách có cuộn → tự động về trang chủ để xem hàng Dành cho bạn. Muốn đổi user, bấm biểu tượng tài khoản để quay lại trang đăng nhập. Nút Đăng xuất xóa hồ sơ đã chọn và đưa về `/login`.
+Bấm Đăng nhập ở góc trang → chọn user trong danh sách có cuộn → tự động về trang chủ để xem hàng Dành cho bạn. Muốn đổi user, đăng xuất rồi chọn hồ sơ khác trên trang đăng nhập. Nút Đăng xuất xóa hồ sơ đã chọn và đưa về `/login`.
 Chưa chọn hồ sơ: gọi API `/api/products` theo từng danh mục để duyệt sản phẩm.
 Đã chọn hồ sơ: gọi API khuyến nghị theo model; có thể đổi sang hồ sơ khác.
 Tạm thời chưa khuyến nghị cho hồ sơ ngoài mô hình.
@@ -134,23 +134,11 @@ Mở hai terminal tại gốc repo:
 .\.venv\Scripts\python -m uvicorn backend.app.main:app --port 8000
 ```
 
-## Nhập review
+## Dữ liệu review
 
-Sau khi PostgreSQL có dữ liệu sản phẩm, chạy tại thư mục gốc:
-
-```powershell
-.\.venv\Scripts\python -m backend.import_reviews
-```
-
-Lệnh đọc `ml/metadata/Video_Games.jsonl` từng dòng, nhập theo lô 5.000 dòng nguồn.
-Chỉ thêm review có `parent_asin` tồn tại; tự thêm `user_id` tương ứng.
-Khóa nguồn là SHA-256 file kết hợp số dòng, nên chạy lại cùng file không nhân đôi review.
-Review cùng user/sản phẩm ở các dòng khác nhau vẫn được giữ.
-
-Báo cáo nằm trong `work/review-import/<thời điểm chạy>/`: `summary.json` chứa thống kê,
-`rejected.jsonl` ghi số dòng và lý do không nhập. Không chỉnh file nguồn khi đang nhập.
-Các lô đã commit được giữ nếu bị gián đoạn; chạy lại để tiếp tục an toàn.
-Importer không sửa thống kê sản phẩm hoặc artifact LightGCN.
+Dữ liệu đã nhập nằm trong bảng `reviews`, định danh bằng `review_id`.
+Script `backend/import_reviews.py` hiện đã bị xóa. Bảng không còn khóa chống nhập lại dòng nguồn;
+nhập lại cùng dữ liệu có thể tạo review trùng. Các báo cáo import cũ nằm trong `work/review-import/`.
 
 ## Cache khuyến nghị bằng Redis
 

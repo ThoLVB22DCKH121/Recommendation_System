@@ -38,7 +38,6 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS reviews (
     review_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    source_key TEXT NOT NULL UNIQUE CHECK (length(trim(source_key)) > 0),
     user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT,
     parent_asin TEXT NOT NULL REFERENCES products(parent_asin) ON DELETE RESTRICT,
     rating NUMERIC(3,2) NOT NULL CHECK (rating BETWEEN 1 AND 5),
