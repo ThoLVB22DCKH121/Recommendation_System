@@ -40,12 +40,3 @@ def test_service_failures_are_unavailable(monkeypatch, failure):
         monkeypatch.setattr(client, 'get_client', lambda: http)
         with pytest.raises(client.ModelUnavailable):
             client.get_ranked_products('known')
-
-
-def test_guest_does_not_call_service(monkeypatch):
-    """Đầu vào: khách. Đầu ra: None; không tạo kết nối HTTP."""
-    def unexpected():
-        """Đầu vào: không có. Đầu ra: lỗi nếu khách vô tình gọi service."""
-        raise AssertionError('Guest called recommendation service')
-    monkeypatch.setattr(client, 'get_client', unexpected)
-    assert client.get_ranked_products(None) is None

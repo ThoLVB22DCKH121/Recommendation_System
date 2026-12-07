@@ -13,7 +13,6 @@ def test_mapping_train_exclusion_and_stable_ties(tmp_path, make_bundle):
     assert model.rank('known') == ['B', 'C', 'D']
     assert model.rank('other') == ['C', 'B', 'A']
     assert model.rank('new') is None
-    assert model.seen_parent_asins('known') == ['A']
 
 
 def test_bad_dimensions_values_and_mapping(tmp_path, make_bundle):

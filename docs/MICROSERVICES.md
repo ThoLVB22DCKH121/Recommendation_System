@@ -5,10 +5,10 @@ Hệ thống có hai service triển khai độc lập. React giữ nguyên API 
 | Service | Trách nhiệm | Dữ liệu sở hữu |
 |---|---|---|
 | `api` — `backend/` | Catalog, hồ sơ demo phía web, ghép metadata, phân trang, dựng trang chủ | PostgreSQL: products/users/reviews |
-| `recommendation` — `services/recommendation/` | Xếp hạng LightGCN, loại train, danh sách hồ sơ trong mapping | Artifact chỉ đọc và Redis |
+| `recommendation` — `services/recommendation/` | Xếp hạng LightGCN, loại train, danh sách hồ sơ trong mapping | Artifact chỉ đọc |
 
 Service khuyến nghị không nhận thông tin kết nối PostgreSQL. Backend không cài
-NumPy/PyArrow/Redis và không gắn artifact. Hai bên chỉ trao đổi qua HTTP;
+NumPy/PyArrow và không gắn artifact. Hai bên chỉ trao đổi qua HTTP;
 không import mã nguồn của nhau. Mỗi bên có Dockerfile, dependency và test riêng.
 
 ```mermaid
@@ -16,7 +16,6 @@ flowchart LR
     UI[React] --> BFF[Catalog API / BFF]
     BFF --> PG[(PostgreSQL)]
     BFF -->|HTTP nội bộ| REC[Recommendation Service]
-    REC --> CACHE[(Redis)]
     REC --> FILES[Embedding + mapping + train]
 ```
 
@@ -49,14 +48,12 @@ ngoài máy local, chỉ cho BFF truy cập service khuyến nghị qua mạng r
 Compose cấu hình URL nội bộ qua tên service. Khi chạy Python local, backend
 đọc `backend/.env`, service khuyến nghị đọc `services/recommendation/.env`.
 `RECOMMENDATION_SERVICE_TIMEOUT` mặc định 5 giây, không tự retry.
-Thay toàn bộ artifact khi service đã dừng rồi khởi động lại; hash bộ artifact
-tạo key Redis mới. Không sửa file artifact đang được mmap trong tiến trình chạy.
+Thay toàn bộ artifact khi service đã dừng rồi khởi động lại để nạp bộ mới. Không sửa file artifact đang được mmap trong tiến trình chạy.
 
 ## Khi một service lỗi
 
 - Recommendation Service lỗi/timeout: BFF trả 503 cho khuyến nghị và danh sách
   hồ sơ; catalog vẫn hoạt động, không tự tạo khuyến nghị thay thế.
-- Redis lỗi: service tự tính lại bằng LightGCN; cache không phải dữ liệu gốc.
 - Artifact thiếu/sai: service không sẵn sàng; backend vẫn khởi động độc lập.
 - Service khuyến nghị phục hồi: request mới từ BFF hoạt động lại, không cần restart BFF.
 

@@ -7,12 +7,11 @@ from recommender.config import get_settings
 
 
 def test_ranking_users_and_readiness(tmp_path, monkeypatch, make_bundle):
-    """Đầu vào: bộ model hai user, không Redis. Đầu ra: API đúng thứ tự và nhận biết ID lạ."""
+    """Đầu vào: bộ model hai user. Đầu ra: API đúng thứ tự và nhận biết ID lạ."""
     make_bundle(tmp_path)
     model = service.LightGCN(tmp_path)
     monkeypatch.setattr(main, 'get_model', lambda: model)
     monkeypatch.setattr(service, 'get_model', lambda: model)
-    monkeypatch.setenv('REDIS_URL', '')
     get_settings.cache_clear()
     try:
         with TestClient(main.app) as client:

@@ -1,9 +1,9 @@
 # CHƯƠNG 4
 
-> Cập nhật luồng hiện tại: `/api/home` chỉ đóng gói trang đầu từ recommendations; đã bỏ chia khuyến nghị theo danh mục và `home/repository.py`. Các mô tả chia hàng theo nhóm bên dưới là thiết kế cũ. Xem [luồng API hiện tại](LUONG_API.md).
+> Cập nhật: đã bỏ module home ở backend; trang chủ gọi trực tiếp `/api/recommendations?user_id=...&limit=8&page=1`. Các phần HomeComponent và chia hàng bên dưới là thiết kế cũ. Xem [luồng API hiện tại](LUONG_API.md).
 # PHÂN TÍCH HỆ THỐNG
 
-> Cập nhật triển khai: LightGCN và Redis đã chuyển sang Recommendation Service độc lập; backend giữ catalog/BFF. Các sơ đồ lớp dưới đây thể hiện trách nhiệm logic; sơ đồ triển khai hiện tại xem [MICROSERVICES.md](MICROSERVICES.md).
+> Cập nhật triển khai: LightGCN chạy trong Recommendation Service độc lập, không dùng Redis; backend giữ catalog/BFF. Các sơ đồ lớp dưới đây thể hiện trách nhiệm logic; sơ đồ triển khai hiện tại xem [MICROSERVICES.md](MICROSERVICES.md).
 
 > **Hướng tiếp cận:** Hệ thống được phân tích theo **phương pháp hướng đối tượng** (Object-Oriented Analysis) với ngôn ngữ mô hình hóa thống nhất UML. Giai đoạn phân tích tập trung làm rõ *hệ thống cần làm gì* (mô hình hóa yêu cầu), *các thành phần tương tác với nhau như thế nào* (mô hình hóa hành vi) và *những khái niệm dữ liệu cốt lõi nào tồn tại trong miền bài toán* (mô hình hóa cấu trúc), độc lập với chi tiết cài đặt cụ thể.
 
@@ -303,7 +303,7 @@ classDiagram
         +average_rating
         +rating_number
         +price
-        +image_url
+        +images
     }
 
     class ProductDetail {
@@ -395,7 +395,7 @@ Bảng 5.1 đặc tả các lớp và module cốt lõi sau khi tinh chế kiể
 |---|---|---|---|
 | **Mô hình ML** | `LightGCN` | `users: ndarray(U, D)`, `items: ndarray(I, D)`, `user_indices: dict[str, int]`, `parent_asins: list[str]`, `seen_items: ndarray`, `offsets: ndarray` | `__init__(directory)`: nạp và kiểm tra tính đồng bộ của bộ artifact.<br>`rank(user_id: str) -> list[str] \| None`: tính tích vô hướng, gán `-inf` cho mục thuộc tập train, sắp xếp giảm dần.<br>`seen_parent_asins(user_id: str) -> list[str]`: trả về danh sách mã sản phẩm đã tương tác trong tập train. |
 | **Ngoại lệ ML** | `ModelUnavailable` | Kế thừa `RuntimeError` | Báo hiệu bộ artifact thiếu, sai kích thước hoặc chứa giá trị không hữu hạn (`NaN`/`Inf`). |
-| **DTO Sản phẩm** | `ProductCard`, `ProductDetail`, `ProductPage` | `parent_asin: str`, `title: str`, `store: str \| None`, `average_rating: float`, `rating_number: int`, `price: Decimal \| None`, `image_url: str \| None`, các trường JSON chi tiết | Chuẩn hóa dữ liệu trả về qua hàm `present_product(row)`: ưu tiên chọn ảnh `MAIN` có URL HTTP(S) hợp lệ, thay tiêu đề rỗng bằng `parent_asin`. |
+| **DTO Sản phẩm** | `ProductCard`, `ProductDetail`, `ProductPage` | `parent_asin: str`, `title: str`, `store: str \| None`, `average_rating: float`, `rating_number: int`, `price: Decimal \| None`, `images: list[dict]`, các trường JSON chi tiết | Trả metadata gốc từ PostgreSQL; giao diện chọn URL từ `images` để hiển thị. |
 | **DTO Khuyến nghị & Trang chủ** | `RecommendationPage`, `HomeResponse`, `Section`, `DemoSettings`, `DemoUsers` | `items: list[ProductCard]`, `sections: list[Section]`, `strategy: str \| None`, `reason: str`, `has_more: bool`, `next_offset: int \| None` | Phân biệt rõ trạng thái `guest`, `known_user`, `unknown_user` và chiến lược `lightgcn`. |
 | **Lớp Core** | `Settings`, `DBPool`, `ErrorHandler` | `database_url`, `cors_origins`, `demo_profile_enabled`, `artifacts_dir` | Quản lý cấu hình đọc từ biến môi trường, duy trì connection pool và chuyển đổi lỗi CSDL thành HTTP `503`. |
 | **Nhóm Products** | `ProductsRouter`, `ProductsRepository` | Kết nối CSDL, tham số `q, category, group, page, page_size` | Truy vấn danh sách sản phẩm có lọc/tìm kiếm/phân trang, lấy danh sách `main_category` và chi tiết theo `parent_asin`. |
@@ -441,7 +441,7 @@ classDiagram
         +float average_rating
         +int rating_number
         +Decimal? price
-        +str? image_url
+        +list images
     }
 
     class ProductDetail {
@@ -508,7 +508,6 @@ classDiagram
 
     class ProductsRouter {
         +list_products(q, category, group, page, page_size) ProductPage
-        +list_categories() list~str~
         +product_detail(parent_asin: str) ProductDetail
     }
 
@@ -594,11 +593,9 @@ Toàn bộ giao tiếp giữa Frontend và Backend sử dụng giao thức HTTP/
 | Endpoint | Tham số đầu vào | Kết quả trả về (JSON) | Mã lỗi xử lý |
 |---|---|---|---|
 | `GET /api/products` | `q`, `category`, `group`, `page` ($\ge 1$), `page_size` ($1..100$) | `items`, `page`, `page_size`, `total`, `total_pages` | `422` (sai tham số), `503` (lỗi DB) |
-| `GET /api/products/categories` | Không | Danh sách chuỗi `main_category` | `503` (lỗi DB) |
 | `GET /api/products/{parent_asin}` | `parent_asin` (path) | Đối tượng `ProductDetail` | `404` (không thấy), `503` (lỗi DB) |
 | `GET /api/auth/settings` | Không | `{ "enabled": boolean }` | — |
 | `GET /api/auth/users` | `offset` ($\ge 0$) | `users` (tối đa 50 ID), `total`, `next_offset` | `403` (tính năng tắt), `503` (lỗi model) |
-| `GET /api/home` | `user_id` (tùy chọn) | `sections` (tối đa 8 item/hàng), `reason` | `403` (tính năng tắt), `503` (lỗi DB/model) |
 | `GET /api/recommendations` | `user_id`, `page` ($\ge 1$), `limit` ($1..50$) | `items`, `strategy`, `reason`, `has_more` | `403` (tính năng tắt), `422`, `503` |
 
 ---
@@ -762,7 +759,7 @@ flowchart TB
     CatalogUI -->|"REST GET /api/products*"| ProdComp
     ProfileMgr -->|"REST GET /api/recommendations/demo-*"| RecComp
     RecUI -->|"REST GET /api/recommendations*"| RecComp
-    RecUI -->|"REST GET /api/home"| HomeComp
+    RecUI -->|"REST GET /api/recommendations"| HomeComp
     RecComp --> LightGCNComp
     ProdComp -->|"SQL Pool"| PGDB
     HomeComp -->|"SQL Pool"| PGDB

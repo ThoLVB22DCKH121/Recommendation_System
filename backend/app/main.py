@@ -13,7 +13,6 @@ from backend.app.recommendations.client import get_client, close_client
 from backend.app.core.db import create_pool
 from backend.app.core.errors import database_error_handler
 from backend.app.auth.router import router as auth_router
-from backend.app.home.router import router as home_router
 from backend.app.products.router import router as products_router
 from backend.app.recommendations.router import router as recommendations_router
 
@@ -21,9 +20,6 @@ from backend.app.recommendations.router import router as recommendations_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Mở pool PostgreSQL và client HTTP khi app khởi động, đóng khi dừng.
-
-    Đầu vào: FastAPI app để lưu db_pool dùng chung.
-    Đầu ra: async context manager; giải phóng pool trong finally kể cả khi app lỗi.
     """
     # Tài nguyên dùng chung được tạo theo vòng đời app, không theo từng request.
     pool = create_pool(get_settings())
@@ -49,4 +45,3 @@ app.add_exception_handler(PoolTimeout, database_error_handler)
 app.include_router(auth_router)
 app.include_router(products_router)
 app.include_router(recommendations_router)
-app.include_router(home_router)

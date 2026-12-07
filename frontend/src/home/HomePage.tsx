@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useResource } from '../shared/useResource';
-import type { HomeFeed } from './types';
+import type { RecommendationPage } from '../recommendations/types';
 import { ProductShelfTrack } from '../products/ProductShelfTrack';
 import { CatalogHome } from './CatalogHome';
 import { useDemoProfile } from '../session/DemoProfile';
@@ -25,8 +25,8 @@ export function HomePage() {
  */
 function HomeContent({ userId }: { userId: string }) {
   // HomePage chỉ dựng component này sau khi đã có hồ sơ demo.
-  const query = new URLSearchParams({ user_id: userId });
-  const { data, error, retry } = useResource<HomeFeed>(`/api/home?${query}`);
+  const query = new URLSearchParams({ user_id: userId, limit: '8', page: '1' });
+  const { data, error, retry } = useResource<RecommendationPage>(`/api/recommendations?${query}`);
   return <div className="home-page">
     <HomeBanner />
     {error && <div className="status-panel" role="alert"><p>Chưa tải được sản phẩm trang chủ.</p><button onClick={retry}>Thử lại</button></div>}
@@ -34,11 +34,11 @@ function HomeContent({ userId }: { userId: string }) {
     {!data && !error && <div className="shelf-track" aria-hidden="true">{[0, 1, 2, 3].map(value => <div className="skeleton" key={value} />)}</div>}
     {data?.reason === 'unknown_user' && <p className="notice">Hồ sơ chưa có trong mô hình. Hãy chọn hồ sơ demo khác để xem khuyến nghị.</p>}
     {data?.reason === 'guest' && <p className="notice">Đăng nhập bằng hồ sơ demo để xem khuyến nghị.</p>}
-    {data && data.reason === 'known_user' && !data.sections.length && <div className="status-panel"><p>Chưa có sản phẩm phù hợp để giới thiệu.</p><Link to="/explore">Khám phá tất cả</Link></div>}
-    {data?.sections.map(section => <section className="product-shelf" key={section.id} aria-label={section.kind === 'recommendations' ? 'Khuyến nghị' : section.title}>
-      <div className="shelf-heading"><div><h2>{section.title}</h2><p className="muted">{section.description}</p></div>
-        <Link className="see-all" to={section.href}>{section.kind === 'recommendations' ? 'Xem thêm gợi ý' : 'Xem tất cả'}</Link></div>
-      <ProductShelfTrack products={section.items} backTo="/" />
-    </section>)}
+    {data && data.reason === 'known_user' && !data.items.length && <div className="status-panel"><p>Chưa có sản phẩm phù hợp để giới thiệu.</p><Link to="/explore">Khám phá tất cả</Link></div>}
+    {!!data?.items.length && <section className="product-shelf" aria-label="Khuyến nghị">
+      <div className="shelf-heading"><div><h2>Dành cho bạn</h2><p className="muted">Dựa trên lịch sử tương tác của hồ sơ demo.</p></div>
+        <Link className="see-all" to="/recommendations">Xem thêm gợi ý</Link></div>
+      <ProductShelfTrack products={data.items} backTo="/" />
+    </section>}
   </div>;
 }

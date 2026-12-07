@@ -3,37 +3,17 @@ import { mockApi } from './fixtures';
 
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
-test('theme persists and mobile layout fits without horizontal overflow', async ({ page }) => {
+test('site stays light despite saved dark preference and fits mobile', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gameshelf-theme', 'dark'));
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/explore');
-  await page.getByRole('button', { name: 'Giao diện tối', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Giao diện tối', exact: true })).toHaveCount(0);
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Giao diện tối', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
   await expect(page.getByRole('link', { name: /Example Switch game/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Giao diện tối', exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-});
-
-test('theme toggle supports keyboard, persists state and respects reduced motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  const toggle = page.getByRole('button', { name: 'Giao diện tối', exact: true });
-  await expect(toggle).toHaveCount(1);
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await toggle.focus();
-  await page.keyboard.press('Space');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  expect(await page.evaluate(() => localStorage.getItem('gameshelf-theme'))).toBe('dark');
-  expect(await toggle.locator('svg *').evaluateAll(nodes => nodes.every(node =>
-    getComputedStyle(node).transitionDuration.split(',').every(value => parseFloat(value) === 0)))).toBe(true);
-  await page.reload();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await toggle.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(toggle).toBeFocused();
 });
 
 test('header navigation and actions fit desktop, tablet and mobile', async ({ page }) => {
@@ -70,7 +50,7 @@ test('search suggestions submit a keyword and dismiss with Escape or outside foc
   await expect(input).toHaveValue('Nintendo Switch');
   await input.fill('');
   await expect(suggestions).toBeVisible();
-  await page.getByRole('button', { name: 'Giao diện tối', exact: true }).click();
+  await page.getByRole('link', { name: 'Tài khoản', exact: true }).focus();
   await expect(suggestions).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 812 });
   await input.click();

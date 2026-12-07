@@ -1,6 +1,4 @@
 import { useRef, useState } from 'react';
-import { Classic } from '@theme-toggles/react';
-import '@theme-toggles/react/styles/classic.css';
 import { Gamepad2, Compass, House, Search } from 'lucide-react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { CatalogPage } from './products/CatalogPage';
@@ -12,22 +10,11 @@ import { RecommendationListPage } from './recommendations/RecommendationListPage
 
 /**
  * Ghép khung giao diện, tìm kiếm, hồ sơ và các route.
- * Đầu vào: Không có props; đọc location và theme của document.
+ * Đầu vào: Không có props; đọc location hiện tại.
  * Đầu ra: JSX ứng dụng với header, điều hướng ngang, nội dung theo route và footer.
  */
 export function App() {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   const location = useLocation();
-  /**
-   * Áp dụng giao diện sáng hoặc tối.
-   * Đầu vào: next: light hoặc dark từ nút chọn theme.
-   * Đầu ra: void; cập nhật state, thuộc tính document và lưu localStorage nếu khả dụng.
-   */
-  function selectTheme(next: 'light' | 'dark') {
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('gameshelf-theme', next); } catch { /* Vẫn đổi theme khi trình duyệt chặn lưu trữ. */ }
-  }
   return <div className="store-shell">
     <a className="skip-link" href="#main">Đến nội dung chính</a>
     <header className="store-header">
@@ -38,9 +25,6 @@ export function App() {
       </nav>
       <GlobalSearch key={new URLSearchParams(location.search).get('q') ?? ''} />
       <div className="account-actions">
-        <Classic className="theme-toggle" toggled={theme === 'dark'} duration={400}
-          aria-label="Giao diện tối" title={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-          onClick={() => selectTheme(theme === 'dark' ? 'light' : 'dark')} />
         <UserAccountLink />
       </div>
     </header>

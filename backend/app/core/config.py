@@ -27,9 +27,6 @@ class Settings(BaseSettings):
 
     def database_options(self):
         """Chuẩn bị tham số kết nối; DATABASE_URL được ưu tiên.
-
-        Đầu vào: cấu hình đã được kiểm tra trên self.
-        Đầu ra: tuple (dsn, options) dùng cho Psycopg; có timeout kết nối và truy vấn.
         """
         options = {'connect_timeout': 5, 'options': '-c statement_timeout=10000'}
         dsn = self.database_url.get_secret_value()
@@ -42,13 +39,9 @@ class Settings(BaseSettings):
 @lru_cache(maxsize=1)
 def get_settings():
     """Đọc cấu hình một lần cho mỗi tiến trình.
-
-    Đầu vào: môi trường và backend/.env tại lần gọi đầu tiên.
-    Đầu ra: Settings dùng chung; cần khởi động lại app khi thay đổi cấu hình.
     """
     return Settings()
 
 
 def recommendation_demo_enabled():
-    """Kiểm tra demo. Đầu vào: môi trường/.env. Đầu ra: bool; không phải xác thực."""
     return get_settings().recommendation_demo_enabled

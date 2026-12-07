@@ -10,7 +10,7 @@ Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụ
 - “Xem thêm gợi ý” mở trang Dành cho bạn, mỗi trang 24 sản phẩm; xem chi tiết rồi quay lại vẫn giữ trang đang xem.
 - Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có cuộn và phân trang.
 - Đăng nhập và đổi hồ sơ demo tại trang `/login`.
-- Giao diện sáng/tối, hỗ trợ điện thoại.
+- Giao diện sáng với tông xanh–đồng, hỗ trợ điện thoại.
 - Thẻ ảnh ngang bo góc: 5 thẻ/hàng desktop, 2 trên tablet, 1 trên điện thoại. Rê chuột tự chuyển ảnh mỗi 1,5 giây; rời chuột về ảnh đầu. Cảm ứng và chế độ giảm chuyển động không tự chạy.
 
 Trang chủ khách hiển thị các hàng danh mục từ catalog. Trang chủ đã đăng nhập hiển thị hàng Dành cho bạn, giữ nguyên thứ tự model; không chia khuyến nghị theo danh mục.
@@ -23,7 +23,7 @@ Model, metadata và API liên kết sản phẩm bằng `parent_asin`, không d�
 Mọi item của model có metadata; chỉ loại sản phẩm đã tương tác trong train. Phân trang trực tiếp theo thứ tự model.
 “Xem tất cả” mở danh mục để duyệt sản phẩm.
 
-API `/api/home` đóng gói 8 kết quả đầu từ recommendations thành hàng Dành cho bạn. Xem thêm dùng `/api/recommendations` với cùng thứ tự.
+Trang chủ gọi `/api/recommendations?user_id=...&limit=8&page=1` để hiển thị Dành cho bạn. Xem thêm dùng cùng API và giữ nguyên thứ tự.
 
 ## Luồng sử dụng
 
@@ -47,7 +47,7 @@ train. Đăng nhập demo chỉ chọn hồ sơ từ dữ liệu Amazon và lưu
 | --- | --- | --- |
 | Giao diện | React, TypeScript, Vite, Tailwind CSS | `frontend/` |
 | Catalog API / BFF | FastAPI, HTTPX | `backend/app/` |
-| Recommendation Service | FastAPI, NumPy, Redis | `services/recommendation/` |
+| Recommendation Service | FastAPI, NumPy | `services/recommendation/` |
 | Dữ liệu sản phẩm | PostgreSQL | Cấu hình trong `compose.yaml` |
 | Mô hình khuyến nghị | LightGCN, NumPy | `ml/artifacts/lightgcn/` |
 
@@ -65,14 +65,13 @@ Frontend chia theo chức năng trong `frontend/src/`:
 
 Hai service triển khai độc lập và gọi nhau qua HTTP. Backend giữ PostgreSQL,
 API cho frontend và việc ghép metadata; Recommendation Service giữ model,
-mapping và Redis. Frontend vẫn chỉ gọi backend trên cổng 8000.
+và mapping. Frontend vẫn chỉ gọi backend trên cổng 8000.
 
 ```mermaid
 flowchart LR
     UI[React] --> API[Catalog API / BFF :8000]
     API --> DB[(PostgreSQL)]
     API -->|HTTP| REC[Recommendation Service :8001]
-    REC --> R[(Redis)]
     REC --> A[Embedding + mapping + train]
 ```
 
@@ -91,7 +90,7 @@ Mở Docker Desktop rồi chạy:
 docker compose --env-file backend/.env up -d --build --wait
 ```
 
-Compose chạy `api`, `recommendation`, `db`, `redis`. Volume PostgreSQL hiện tại
+Compose chạy `api`, `recommendation`, `db`. Volume PostgreSQL hiện tại
 được giữ nguyên; chỉ service khuyến nghị được gắn artifact ở chế độ chỉ đọc.
 Không chạy thêm Uvicorn local trên cùng cổng khi đang dùng Compose.
 
@@ -125,7 +124,7 @@ python -m venv .venv
 ```
 
 Dừng hai container `api`, `recommendation` nếu đang chạy. Tạo
-`services/recommendation/.env` từ `.env.example` nếu chưa có; khởi động `db`, `redis`.
+`services/recommendation/.env` từ `.env.example` nếu chưa có; khởi động `db`.
 Mở hai terminal tại gốc repo:
 
 ```powershell
@@ -140,22 +139,12 @@ Dữ liệu đã nhập nằm trong bảng `reviews`, định danh bằng `revie
 Script `backend/import_reviews.py` hiện đã bị xóa. Bảng không còn khóa chống nhập lại dòng nguồn;
 nhập lại cùng dữ liệu có thể tạo review trùng. Các báo cáo import cũ nằm trong `work/review-import/`.
 
-## Cache khuyến nghị bằng Redis
+## Tính khuyến nghị
 
-Redis thuộc Recommendation Service. Compose đã cấu hình kết nối nội bộ.
-Khi chạy Python local, cấu hình `REDIS_URL` trong `services/recommendation/.env`;
-để trống để tắt cache. Backend chỉ cần `RECOMMENDATION_SERVICE_URL` và timeout HTTP.
-
-Trang chủ và phân trang dùng chung danh sách `parent_asin` đã xếp hạng theo user.
-TTL mặc định 1.800 giây (`RECOMMENDATION_CACHE_TTL`); timeout Redis 0,2 giây
-(`REDIS_TIMEOUT_SECONDS`). Cache miss hoặc Redis lỗi thì tính từ model.
-Thông tin sản phẩm vẫn đọc từ PostgreSQL; không cache toàn bộ response.
-
-Key gồm phiên bản cách xếp hạng, SHA-256 của bộ artifact và user ID. Thay artifact
-khi service khuyến nghị đã dừng rồi khởi động lại service này để nạp model và dùng key mới. Key cũ tự hết hạn.
-Redis local giới hạn cache 256 MB, loại key theo `allkeys-lru`, không lưu bền;
-chỉ mở cổng trên localhost. Production dùng mạng riêng, không công khai Redis.
-Nhiều request miss cùng lúc có thể tính trùng; chưa có khóa phân tán.
+Service nạp embeddings, mapping và lịch sử train một lần vào bộ nhớ. Mỗi request
+xếp hạng lại bằng model; không lưu kết quả theo user. Backend chỉ phân trang và
+ghép metadata từ PostgreSQL, giữ nguyên thứ tự trả về.
+Thay artifact khi service đã dừng, rồi khởi động lại để nạp bộ mới.
 
 ## Kiểm tra
 

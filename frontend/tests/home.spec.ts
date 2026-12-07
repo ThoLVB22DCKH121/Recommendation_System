@@ -37,12 +37,9 @@ test('home handles failures and fits mobile with scrollable shelves', async ({ p
   await page.reload();
   await expect(shelf).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Giao diện tối', exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
 test('guest home shows catalog products without recommendations', async ({ page }) => {
-  await page.route('**/api/home**', route => route.fulfill({ json: { sections: [], reason: 'guest' } }));
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Recommended Switch game/ })).toBeVisible();
   await expect(page.locator('.product-card')).toHaveCount(1);

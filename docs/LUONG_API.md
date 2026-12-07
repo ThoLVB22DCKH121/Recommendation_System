@@ -3,7 +3,6 @@
 ## Products — duyệt catalog
 
 - `GET /api/products`: tìm kiếm, lọc danh mục và phân trang catalog.
-- `GET /api/products/categories`: danh mục cho bộ lọc.
 - `GET /api/products/{parent_asin}`: chi tiết sản phẩm.
 
 Không gọi mô hình. Thứ tự catalog hiện tại là `parent_asin`.
@@ -12,22 +11,23 @@ Không gọi mô hình. Thứ tự catalog hiện tại là `parent_asin`.
 
 `GET /api/recommendations?user_id=...&page=1&limit=24` gọi service mô hình để lấy danh sách `parent_asin`, cắt trang rồi ghép metadata từ PostgreSQL.
 
+`user_id` là bắt buộc: thiếu ID trả `422`, ID không có trong model trả `404`. Hồ sơ hợp lệ hết kết quả vẫn trả `200` với `items: []`. Sản phẩm trả trường `images` gốc.
+
 Backend và frontend giữ nguyên item và thứ tự service mô hình trả về: không lọc nhóm, rating, ảnh; không loại trùng, thêm item hay xếp hạng lại. Service mô hình vẫn giữ quy tắc loại tương tác train hiện có trước khi trả kết quả.
 
 ## Home — trình bày trang chủ
 
-`GET /api/home?user_id=...` dùng cùng hàm `recommend()` với trang đầu, 8 item. Home chỉ đóng gói thành hàng Dành cho bạn; không có truy vấn hay bộ lọc riêng.
+Frontend gọi `GET /api/recommendations?user_id=...&limit=8&page=1` và hiển thị trực tiếp `items` thành hàng Dành cho bạn. Không còn module home ở backend.
 
-Khách chưa chọn user: frontend gọi products để hiển thị các hàng catalog. Đã chọn user: gọi home để hiển thị Dành cho bạn. Bấm Xem thêm gợi ý mở recommendations, giữ cùng thứ tự model.
+Khách chưa chọn user: frontend gọi products để hiển thị các hàng catalog. Đã chọn user: gọi recommendations để hiển thị Dành cho bạn. Bấm Xem thêm gợi ý mở recommendations, giữ cùng thứ tự model.
 
 ```mermaid
 flowchart TD
     UI[Trang chủ] --> Q{Có hồ sơ?}
     Q -->|Chưa| P[GET /api/products theo nhóm catalog]
-    Q -->|Có| H[GET /api/home]
-    H --> R[recommend: lấy trang đầu]
-    L[GET /api/recommendations] --> R
-    R --> M[Service mô hình và Redis]
+    Q -->|Có| L[GET /api/recommendations]
+    L --> R[recommend: phân trang]
+    R --> M[Service mô hình]
     M --> IDs[Danh sách parent_asin theo model]
     IDs --> Page[Cắt trang và ghép metadata]
     Page --> DB[(PostgreSQL)]

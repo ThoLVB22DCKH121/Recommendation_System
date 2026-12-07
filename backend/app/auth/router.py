@@ -16,9 +16,6 @@ logger = logging.getLogger(__name__)
 @router.get("/settings", response_model=DemoSettings)
 def demo_settings(response: Response):
     """Thông báo trạng thái bật/tắt chọn hồ sơ demo.
-
-    Đầu vào: response: đối tượng HTTP để gắn header no-store.
-    Đầu ra: Dict {enabled: bool}.
     """
     response.headers["Cache-Control"] = "no-store"
     return {"enabled": recommendation_demo_enabled()}
@@ -30,9 +27,6 @@ def demo_users(
     offset: Annotated[int, Query(ge=0, le=1000000)] = 0,
 ):
     """Lấy danh sách người dùng trong mapping để chọn hồ sơ demo.
-
-    Đầu vào: response: HTTP; offset: vị trí bắt đầu từ 0.
-    Đầu ra: Dict users tối đa 50 ID, total, next_offset (None nếu hết); HTTP 403/503 nếu demo tắt/mô hình lỗi.
     """
     if not recommendation_demo_enabled():
         raise HTTPException(status_code=403, detail="Dataset-user demo is disabled")

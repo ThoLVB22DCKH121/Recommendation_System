@@ -21,7 +21,7 @@ dev = ["pytest>=8,<10"]
 
 [tool.setuptools]
 package-dir = {backend = "."}
-packages = ["backend", "backend.app", "backend.app.core", "backend.app.auth", "backend.app.products", "backend.app.recommendations", "backend.app.home"]
+packages = ["backend", "backend.app", "backend.app.core", "backend.app.auth", "backend.app.products", "backend.app.recommendations"]
 
 [tool.setuptools.package-data]
 backend = ["schema.sql"]

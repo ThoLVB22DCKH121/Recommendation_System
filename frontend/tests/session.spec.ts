@@ -1,16 +1,15 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, popularItems, homeFixture } from './fixtures';
+import { mockApi, popularItems } from './fixtures';
 
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
 test('recommendations load automatically and demo identity persists across reloads', async ({ page }) => {
-  await page.route('**/api/{recommendations,auth,home}**', route => {
+  await page.route('**/api/{recommendations,auth}**', route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/auth/settings')) return route.fulfill({ json: { enabled: true } });
     if (url.pathname.endsWith('/auth/users')) return route.fulfill({ json: { users: ['known', 'new'], total: 2, next_offset: null } });
     const user = url.searchParams.get('user_id');
-    if (url.pathname.endsWith('/home')) return route.fulfill({ json: user === 'known' ? homeFixture(user) : { sections: [], reason: user ? 'unknown_user' : 'guest' } });
-    return route.fulfill({ json: { items: popularItems, strategy: user === 'known' ? 'lightgcn' : null, reason: user === 'known' ? 'known_user' : user ? 'unknown_user' : 'guest' } });
+    return route.fulfill({ json: { items: user === 'known' ? popularItems : [], has_more: false, strategy: user === 'known' ? 'lightgcn' : null, reason: user === 'known' ? 'known_user' : user ? 'unknown_user' : 'guest' } });
   });
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Khuyến nghị', exact: true });

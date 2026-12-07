@@ -203,7 +203,7 @@ Bảng `reviews` phục vụ nội dung và lịch sử đánh giá; model hiệ
 - Chưa gán `split=train/val/test` cho review bằng suy đoán. Dữ liệu đã xử lý của model có thể gộp nhiều review thành một tương tác.
 - Nhập review mới không làm embedding tự thay đổi.
 - Chưa lưu điểm LightGCN hoặc kết quả xếp hạng vào PostgreSQL.
-- Redis cache thứ tự khuyến nghị; không lưu dữ liệu users/reviews thay PostgreSQL.
+- Không cache kết quả khuyến nghị; PostgreSQL lưu dữ liệu users/reviews.
 
 ## 9. Trạng thái triển khai
 

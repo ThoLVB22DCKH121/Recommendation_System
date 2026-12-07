@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from backend.app.main import app
 from backend.app.core.db import get_connection
 from backend.app.recommendations import service
+from backend.app.recommendations.client import ModelUnavailable
 
 
 class RecommendationApiTests(unittest.TestCase):
@@ -20,12 +21,26 @@ class RecommendationApiTests(unittest.TestCase):
     def test_validation_and_demo_disabled(self):
         with patch.dict(os.environ, {"RECOMMENDATION_DEMO_ENABLED": "false"}):
             self.assertEqual(self.client.get('/api/recommendations?user_id=known').status_code, 403)
-        for query in ('limit=0', 'limit=51', 'page=0', 'page=1000001', 'page=abc', 'user_id=', 'user_id=a%00b', 'user_id=a%20b'):
+        for query in ('user_id=known&limit=0', 'user_id=known&limit=51', 'user_id=known&page=0', 'user_id=known&page=1000001', 'user_id=known&page=abc', 'user_id=', 'user_id=a%00b', 'user_id=a%20b'):
             self.assertEqual(self.client.get('/api/recommendations?' + query).status_code, 422)
+
+    def test_missing_user_is_rejected_without_calling_model(self):
+        """Đầu vào: request thiếu user_id. Đầu ra: 422 và không gọi model."""
+        with patch.object(service, 'get_ranked_products') as model:
+            response = self.client.get('/api/recommendations')
+        self.assertEqual(response.status_code, 422)
+        model.assert_not_called()
+
+    def test_unknown_user_returns_404(self):
+        """Đầu vào: model trả None. Đầu ra: HTTP 404 thay vì lỗi cắt danh sách."""
+        with patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), patch.object(service, 'get_ranked_products', return_value=None):
+            response = self.client.get('/api/recommendations?user_id=unknown')
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()['detail'], 'Recommendation user not found')
 
     def test_model_failure_returns_generic_503(self):
         with patch.dict(os.environ, {"RECOMMENDATION_DEMO_ENABLED": "true"}), patch(
-            'backend.app.recommendations.router.recommend', side_effect=service.ModelUnavailable('private path')
+            'backend.app.recommendations.router.recommend', side_effect=ModelUnavailable('private path')
         ), self.assertLogs('backend.app.recommendations.router', level='ERROR'):
             response = self.client.get('/api/recommendations?user_id=known')
         self.assertEqual(response.status_code, 503)
@@ -34,7 +49,7 @@ class RecommendationApiTests(unittest.TestCase):
 
 @unittest.skipUnless(os.getenv('TEST_DATABASE_URL'), 'Set TEST_DATABASE_URL')
 class RecommendationDatabaseTests(unittest.TestCase):
-    def test_pagination_preserves_model_order_and_guest_skips_model(self):
+    def test_pagination_preserves_model_order(self):
         import psycopg
         from psycopg.rows import dict_row
         with psycopg.connect(os.environ['TEST_DATABASE_URL'], row_factory=dict_row) as connection:
@@ -58,29 +73,15 @@ class RecommendationDatabaseTests(unittest.TestCase):
                 self.assertTrue(first['has_more'])
                 self.assertFalse(second['has_more'])
                 self.assertEqual(service.recommend(connection, 'known', 1, offset=2)['items'], [])
-                loader.reset_mock()
-                loader.return_value = None
-                result = service.recommend(connection, None, 2)
-                loader.assert_called_once_with(None)
-                self.assertEqual(result['items'], [])
-                self.assertEqual(result['reason'], 'guest')
-                loader.return_value = None
-                self.assertEqual(service.recommend(connection, 'new', 2)['reason'], 'unknown_user')
                 loader.return_value = []
                 self.assertEqual(service.recommend(connection, 'known', 2)['items'], [])
             connection.rollback()
 
 class NoFallbackTests(unittest.TestCase):
-    def test_guest_and_unknown_profile_have_no_fallback(self):
-        """Đầu vào: khách hoặc ID lạ. Đầu ra: danh sách rỗng, không truy vấn sản phẩm phổ biến."""
-        for user in (None, 'new'):
-            connection = Mock()
-            with patch.object(service, 'get_ranked_products') as loader:
-                loader.return_value = None
-                result = service.recommend(connection, user, 8)
-                if user is None:
-                    loader.assert_called_once_with(None)
-            self.assertEqual(result['items'], [])
-            self.assertIsNone(result['strategy'])
-            self.assertFalse(result['has_more'])
-            connection.execute.assert_not_called()
+    def test_unknown_profile_does_not_query_catalog(self):
+        """Đầu vào: ID không tồn tại. Đầu ra: UnknownUser, không truy vấn catalog."""
+        connection = Mock()
+        with patch.object(service, 'get_ranked_products', return_value=None):
+            with self.assertRaises(service.UnknownUser):
+                service.recommend(connection, 'new', 8)
+        connection.execute.assert_not_called()

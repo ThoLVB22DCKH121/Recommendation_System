@@ -2,9 +2,6 @@
 
 def list_products(connection, *, page=1, page_size=24, q=None, category=None, group=None):
     """Lấy danh sách sản phẩm có bộ lọc và phân trang.
-
-    Đầu vào: connection: PostgreSQL; page/page_size đã kiểm tra; q tìm tên, category khớp chính xác, group tùy chọn.
-    Đầu ra: Tuple (rows, total) trong cùng snapshot; thứ tự ổn định theo parent_asin.
     """
     clauses, params = [], []
     if q and q.strip():
@@ -34,23 +31,6 @@ def list_products(connection, *, page=1, page_size=24, q=None, category=None, gr
 
 def get_product(connection, parent_asin):
     """Tra cứu chi tiết sản phẩm theo mã Amazon.
-
-    Đầu vào: connection: PostgreSQL; parent_asin: mã sản phẩm.
-    Đầu ra: Dict bản ghi hoặc None nếu không tồn tại.
     """
     return connection.execute("SELECT * FROM products WHERE parent_asin = %s",
                               (parent_asin,)).fetchone()
-
-
-def list_categories(connection):
-    """Lấy danh mục thực tế cho bộ lọc giao diện.
-
-    Đầu vào: connection: kết nối PostgreSQL dict-row.
-    Đầu ra: list[str] main_category không rỗng, không trùng, sắp tăng dần.
-    """
-    rows = connection.execute(
-        "SELECT DISTINCT main_category FROM products "
-        "WHERE main_category IS NOT NULL AND trim(main_category) <> '' "
-        "ORDER BY main_category"
-    ).fetchall()
-    return [row["main_category"] for row in rows]

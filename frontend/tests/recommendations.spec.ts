@@ -1,15 +1,14 @@
 import { test, expect } from '@playwright/test';
-import { mockApi, product, homeFixture } from './fixtures';
+import { mockApi, product } from './fixtures';
 
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
 test('personalized list paginates, preserves the return page and resets after changing user', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('gameshelf-demo-user', 'known'));
-  await page.route('**/api/{recommendations,auth,home}**', route => {
+  await page.route('**/api/{recommendations,auth}**', route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/auth/settings')) return route.fulfill({ json: { enabled: true } });
     if (url.pathname.endsWith('/auth/users')) return route.fulfill({ json: { users: ['known', 'other'], total: 2, next_offset: null } });
-    if (url.pathname.endsWith('/home')) return route.fulfill({ json: homeFixture(url.searchParams.get('user_id') || '') });
     const second = url.searchParams.get('page') === '2';
     return route.fulfill({ json: { items: second ? [product] : [{ ...product, parent_asin: 'FIRST', title: 'First page recommendation' }], strategy: 'lightgcn', reason: 'known_user', has_more: !second } });
   });

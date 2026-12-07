@@ -1,6 +1,6 @@
 # Phân tích và thiết kế hệ thống khuyến nghị sản phẩm
 
-> Cập nhật luồng hiện tại: `/api/home` chỉ đóng gói trang đầu từ recommendations; đã bỏ chia khuyến nghị theo danh mục và `home/repository.py`. Các mô tả chia hàng theo nhóm bên dưới là thiết kế cũ. Xem [luồng API hiện tại](LUONG_API.md).
+> Cập nhật: đã bỏ module home ở backend; trang chủ gọi trực tiếp `/api/recommendations?user_id=...&limit=8&page=1`. Các phần HomeComponent và chia hàng bên dưới là thiết kế cũ. Xem [luồng API hiện tại](LUONG_API.md).
 
 > Kiến trúc triển khai đã tách Catalog API/BFF và Recommendation Service. Xem [MICROSERVICES.md](MICROSERVICES.md) để biết ranh giới service, cấu hình và cách chạy hiện tại.
 
@@ -54,7 +54,7 @@ Người vận hành thao tác ngoài website; hiện không có trang quản tr
 ## 3. Kiến trúc tổng thể
 
 Hệ thống tách hai service FastAPI độc lập: Catalog API/BFF sở hữu PostgreSQL,
-Recommendation Service sở hữu model và Redis. Frontend chỉ gọi BFF; BFF gọi
+Recommendation Service sở hữu model. Frontend chỉ gọi BFF; BFF gọi
 service khuyến nghị qua HTTP nội bộ với timeout, không nạp artifact.
 
 ```mermaid
@@ -63,7 +63,6 @@ flowchart LR
     UI --> BFF[Catalog API / BFF]
     BFF --> DB[(PostgreSQL)]
     BFF -->|HTTP| REC[Recommendation Service]
-    REC --> CACHE[(Redis)]
     REC --> A[Embedding, mapping và train interactions]
 ```
 
@@ -77,8 +76,7 @@ flowchart LR
 | `core/` | Cấu hình, connection pool, lỗi chung | `backend/app/core/` |
 | `products/` | Truy vấn catalog và trình bày metadata | `backend/app/products/` |
 | `recommendations/` phía BFF | Gọi HTTP lấy thứ tự và ghép catalog | `backend/app/recommendations/` |
-| Recommendation Service | Nạp artifact, tính điểm và cache Redis | `services/recommendation/recommender/` |
-| `home/` | Ghép kết quả model thành các hàng | `backend/app/home/` |
+| Recommendation Service | Nạp artifact và tính điểm mỗi request | `services/recommendation/recommender/` |
 
 Router kiểm tra tham số và trả HTTP response. Repository chứa SQL. Service điều phối dữ liệu và model. Các hàm trong `home/sections.py` chọn sản phẩm cho hàng mà không truy cập DB.
 
@@ -158,7 +156,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     U->>UI: Chọn user_id trong menu
     UI->>UI: Lưu hồ sơ vào sessionStorage
-    UI->>API: GET /api/home?user_id=...
+    UI->>API: GET /api/recommendations?user_id=...
     API->>M: HTTP GET /v1/ranking
     M->>M: Tính điểm, loại train, sắp giảm dần
     M-->>API: Danh sách parent_asin
@@ -202,11 +200,9 @@ Tất cả endpoint dưới đây dùng GET; hợp đồng đầy đủ có tạ
 | Endpoint | Tham số chính | Kết quả |
 |---|---|---|
 | `/api/products` | `q, category, group, page, page_size` | `items, page, page_size, total, total_pages` |
-| `/api/products/categories` | Không | Danh sách `main_category` từ DB |
 | `/api/products/{parent_asin}` | Khóa sản phẩm | Thông tin chi tiết |
 | `/api/auth/settings` | Không | `enabled` |
 | `/api/auth/users` | `offset` | `users, total, next_offset` |
-| `/api/home` | `user_id` | `sections, reason` |
 | `/api/recommendations` | `user_id, page, limit` | `items, strategy, reason, has_more` |
 
 Catalog cho phép `page_size` từ 1–100; khuyến nghị cho phép `limit` từ 1–50. Giao diện dùng 8 item/hàng và 24 item/trang.
@@ -225,7 +221,7 @@ Mã lỗi chính: 404 khi sản phẩm không tồn tại; 422 khi tham số sai
 | sessionStorage | Hồ sơ demo đang chọn trong phiên trình duyệt |
 | localStorage | Lựa chọn giao diện sáng/tối |
 
-**Redis tùy chọn đã cache danh sách xếp hạng theo user và phiên bản artifact**, dùng chung cho trang chủ và phân trang. TTL mặc định 30 phút; cache miss hoặc Redis lỗi thì tính lại. Metadata vẫn lấy từ PostgreSQL. `lru_cache` giữ model trong tiến trình Recommendation Service; Redis chia sẻ kết quả giữa các worker. Backend gọi service qua HTTP.
+Mỗi request tính lại thứ tự từ model. `lru_cache` chỉ giữ model trong tiến trình; không cache kết quả theo user. Metadata lấy từ PostgreSQL qua BFF.
 
 Backend dùng Psycopg connection pool, trả kết nối sau request, rollback khi lỗi. Truy vấn dùng tham số, tìm kiếm xử lý ký tự wildcard như ký tự thông thường. Chưa có số đo tải đồng thời để kết luận khả năng phục vụ production.
 
@@ -256,7 +252,7 @@ Lần kiểm tra gần nhất ghi nhận 32 test backend đạt, 1 test import b
 | Xem tất cả khuyến nghị theo nhóm | Chuyển sang catalog và mất thứ tự model | API khuyến nghị cần nhận bộ lọc nhóm; ghép metadata, lọc nhóm, giữ thứ tự rồi phân trang |
 | Khởi tạo dữ liệu mới | Thiếu `backend/import_products.py`; schema không nhập metadata | Khôi phục importer trước khi bàn giao bản chạy từ database rỗng |
 | Tìm kiếm sau reload | Test còn ghi nhận ô tìm kiếm mất từ khóa | Đồng bộ giá trị ô nhập với tham số URL |
-| Cache kết quả model | Đã triển khai, bật qua REDIS_URL | Cache parent_asin theo user và phiên bản artifact; TTL 30 phút, Redis lỗi thì tính lại |
+| Kết quả model | Không cache | Mỗi request tính trực tiếp từ embeddings đã nạp |
 | Khách mới/ID ngoài model | Chưa khuyến nghị; khách vẫn duyệt catalog | Giữ phạm vi hiện tại, chưa thêm cold-start |
 | Vận hành production | Chưa kiểm chứng tải và triển khai | Kiểm tra tải, cấu hình phục vụ frontend, HTTPS, quản lý artifact và log trước khi công khai |
 
@@ -268,7 +264,5 @@ Không có thay đổi chức năng nào được thực hiện trong lần vi�
 - [Truy vấn catalog](../backend/app/products/repository.py)
 - [Nạp model và tính điểm](../backend/app/recommendations/service.py)
 - [Truy vấn danh sách khuyến nghị](../backend/app/recommendations/repository.py)
-- [Điều phối trang chủ](../backend/app/home/service.py)
-- [Chọn các hàng sản phẩm](../backend/app/home/sections.py)
 - [Trang chủ cho khách](../frontend/src/home/CatalogHome.tsx)
 - [Trang chủ theo hồ sơ](../frontend/src/home/HomePage.tsx)

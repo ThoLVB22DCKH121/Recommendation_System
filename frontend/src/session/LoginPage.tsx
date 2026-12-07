@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Gamepad2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useDemoProfile } from './DemoProfile';
 import { useResource } from '../shared/useResource';
 
@@ -19,9 +19,6 @@ export function LoginPage() {
   return <div className="login-page">
     <Link className="back-link" to="/"><ArrowLeft aria-hidden="true" /> Về trang chủ</Link>
     <div className="login-layout">
-      <aside className="login-art" aria-label="GameShelf">
-        <div className="login-art-copy"><Gamepad2 aria-hidden="true" /><p>Thế giới game.<br />Dành riêng cho bạn.</p></div>
-      </aside>
       <section className="login-panel" aria-labelledby="login-title">
         <p className="login-eyebrow">CHÀO MỪNG ĐẾN GAMESHELF</p>
         <h1 id="login-title">{profile.userId ? 'Đổi người dùng' : 'Đăng nhập'}</h1>

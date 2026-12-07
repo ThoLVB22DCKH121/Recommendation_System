@@ -6,15 +6,13 @@ export interface Product {
   average_rating: number;
   rating_number: number;
   price: string | null;
-  image_url: string | null;
-  image_urls: string[];
+  images: Record<string, unknown>[];
 }
 
 export interface ProductDetail extends Product {
   categories: string[];
   features: string[];
   description: string[];
-  images: Record<string, unknown>[];
   details: Record<string, unknown>;
 }
 

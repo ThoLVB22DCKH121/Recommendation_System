@@ -8,7 +8,8 @@ test('search, category and pagination live in the URL; detail returns to filters
   await page.getByRole('searchbox', { name: 'Tên sản phẩm' }).fill('Switch');
   await page.getByRole('searchbox', { name: 'Tên sản phẩm' }).press('Enter');
   await expect(page).toHaveURL(/q=Switch/);
-  await page.getByRole('combobox', { name: 'Danh mục', exact: true }).selectOption('Video Games');
+  await page.getByRole('combobox', { name: 'Danh mục', exact: true }).selectOption('switch');
+  await expect(page).toHaveURL(/group=switch/);
   await page.getByRole('button', { name: 'Trang sau' }).click();
   await expect(page).toHaveURL(/page=2/);
   await page.getByRole('link', { name: /Example Switch game/ }).click();
@@ -16,11 +17,11 @@ test('search, category and pagination live in the URL; detail returns to filters
   await expect(page.locator('.detail-price')).toHaveCount(0);
   await page.getByRole('link', { name: 'Về danh sách sản phẩm' }).click();
   await expect(page).toHaveURL(/page=2/);
-  await expect(page.getByRole('combobox', { name: 'Danh mục', exact: true })).toHaveValue('Video Games');
+  await expect(page.getByRole('combobox', { name: 'Danh mục', exact: true })).toHaveValue('switch');
   await page.reload();
   await expect(page.getByRole('searchbox', { name: 'Tên sản phẩm' })).toHaveValue('Switch');
-  await page.getByRole('button', { name: 'Bỏ danh mục Video Games' }).click();
-  await expect(page).not.toHaveURL(/category=|page=/);
+  await page.getByRole('button', { name: 'Bỏ nhóm sản phẩm' }).click();
+  await expect(page).not.toHaveURL(/group=|page=/);
   await expect(page).toHaveURL(/q=Switch/);
   await page.getByRole('button', { name: 'Bỏ từ khóa Switch' }).click();
   await expect(page.getByRole('searchbox', { name: 'Tên sản phẩm' })).toHaveValue('');
@@ -68,26 +69,17 @@ test('product cards show USD prices instead of review counts', async ({ page }) 
   await expect(page.locator('.detail-price strong')).toHaveText('$14.99 USD');
 });
 
-test('wide cards preview images on hover and reset on leave', async ({ page }) => {
+test('product cards keep their main image on hover', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const urls = ['https://images.example.test/a.svg', 'https://images.example.test/b.svg'];
   await page.route('https://images.example.test/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="purple"/></svg>' }));
-  await page.route('**/api/products?*', route => route.fulfill({ json: { items: [{ ...product, image_url: urls[0], image_urls: urls }], page: 1, page_size: 24, total: 1, total_pages: 1 } }));
+  await page.route('**/api/products?*', route => route.fulfill({ json: { items: [{ ...product, images: urls.map(large => ({ large })) }], page: 1, page_size: 24, total: 1, total_pages: 1 } }));
   await page.goto('/explore');
   const card = page.locator('.product-card');
   const image = card.locator('img');
   await expect(image).toHaveAttribute('src', urls[0]);
+  await page.clock.install();
   await card.hover();
-  await expect(image).toHaveAttribute('src', urls[1], { timeout: 4000 });
-  await page.mouse.move(0, 0);
-  await expect(image).toHaveAttribute('src', urls[0]);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await card.hover();
-  await page.waitForTimeout(1700);
-  await expect(image).toHaveAttribute('src', urls[0]);
-  await page.mouse.move(0, 0);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await card.dispatchEvent('pointerenter', { pointerType: 'touch' });
-  await page.waitForTimeout(1700);
+  await page.clock.fastForward(5000);
   await expect(image).toHaveAttribute('src', urls[0]);
 });

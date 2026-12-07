@@ -7,32 +7,30 @@ import { SlidersHorizontal, ChevronLeft, ChevronRight, X, RotateCw } from 'lucid
 
 /**
  * Hiển thị danh mục và giữ bộ lọc, trang hiện tại trong URL.
- * Đầu vào: Không có props; đọc q, category, group, page từ URL.
+ * Đầu vào: Không có props; đọc q, group, page từ URL.
  * Đầu ra: JSX danh sách 24 sản phẩm/trang, bộ lọc và trạng thái tải/lỗi/rỗng.
  */
 export function CatalogPage() {
   const [params, setParams] = useSearchParams();
   // URL là nguồn trạng thái bộ lọc; chuẩn hóa trước khi tạo request API.
   const q = (params.get('q') ?? '').slice(0, 200).replaceAll('\0', '');
-  const category = (params.get('category') ?? '').slice(0, 200).replaceAll('\0', '');
   const group = params.get('group') ?? '';
   const requestedPage = Number(params.get('page') ?? 1);
   const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 1000000 ? requestedPage : 1;
   const query = new URLSearchParams({ page: String(page), page_size: '24' });
   if (q) query.set('q', q);
-  if (category) query.set('category', category);
   if (group) query.set('group', group);
   const { data, error, retry } = useResource<ProductPage>(`/api/products?${query}`);
-  const categories = useResource<string[]>('/api/products/categories');
   const backTo = `/explore${params.size ? `?${params}` : ''}`;
 
   /**
    * Cập nhật bộ lọc hoặc trang của danh mục.
-   * Đầu vào: values: các giá trị q/category/group/page cần thay đổi; giá trị rỗng để bỏ bộ lọc.
+   * Đầu vào: values: các giá trị q/group/page cần thay đổi; giá trị rỗng để bỏ bộ lọc.
    * Đầu ra: void; cập nhật URL, xóa page cũ khi đổi bộ lọc.
    */
-  function update(values: { q?: string; category?: string; group?: string; page?: number }) {
+  function update(values: { q?: string; group?: string; page?: number }) {
     const next = new URLSearchParams(params);
+    next.delete('category');
     for (const [key, value] of Object.entries(values)) {
       if (value) next.set(key, String(value)); else next.delete(key);
     }
@@ -48,22 +46,19 @@ export function CatalogPage() {
     </header>
     <div className="catalog-filters">
       <label><span><SlidersHorizontal aria-hidden="true" /> Danh mục</span>
-        <select value={category} onChange={event => update({ category: event.target.value })} disabled={!categories.data}>
+        <select value={group} onChange={event => update({ group: event.target.value })}>
           <option value="">Tất cả danh mục</option>
-          {category && !categories.data?.includes(category) && <option value={category}>{category}</option>}
-          {categories.data?.map(value => <option key={value}>{value}</option>)}
+          {Object.entries(groupTitles).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
         </select>
       </label>
     </div>
-    {(q || category || group) && <div className="active-filters" aria-label="Bộ lọc đang áp dụng">
+    {(q || group) && <div className="active-filters" aria-label="Bộ lọc đang áp dụng">
       {group && <button onClick={() => update({ group: '' })} aria-label="Bỏ nhóm sản phẩm">{groupTitles[group] || group}<X aria-hidden="true" /></button>}
       {q && <button onClick={() => update({ q: '' })} aria-label={`Bỏ từ khóa ${q}`}>{q}<X aria-hidden="true" /></button>}
-      {category && <button onClick={() => update({ category: '' })} aria-label={`Bỏ danh mục ${category}`}>{category}<X aria-hidden="true" /></button>}
     </div>}
-    {categories.error && <p className="notice">Chưa tải được danh mục. <button className="text-button" onClick={categories.retry}>Thử lại danh mục</button></p>}
     <section aria-labelledby="catalog-title" aria-busy={!data && !error}>
       <div className="section-heading flex flex-wrap items-end justify-between gap-4">
-        <div><h2 id="catalog-title">{q ? `Kết quả cho “${q}”` : groupTitles[group] || category || 'Danh sách sản phẩm'}</h2></div>
+        <div><h2 id="catalog-title">{q ? `Kết quả cho “${q}”` : groupTitles[group] || 'Danh sách sản phẩm'}</h2></div>
         <p role="status">{data ? `${data.total.toLocaleString('vi-VN')} sản phẩm` : error ? '' : 'Đang tải sản phẩm…'}</p>
       </div>
       {error ? <div className="status-panel" role="alert"><h3>Không thể tải sản phẩm</h3><p>{error.message}</p><button onClick={retry}><RotateCw aria-hidden="true" /> Thử lại</button></div>
