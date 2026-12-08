@@ -5,6 +5,7 @@ import { ApiError } from '../shared/api';
 import { type ProductDetail } from './types';
 import { productImageUrls } from './ProductImage';
 import { ProductGallery } from './ProductGallery';
+import { ProductActions } from '../shop/ProductActions';
 import { Rating } from './Rating';
 import { formatPrice } from './price';
 import { ChevronLeft, Info, ListChecks, SlidersHorizontal } from 'lucide-react';
@@ -20,7 +21,7 @@ export function ProductDetailPage() {
   const location = useLocation();
   const proposedBack = location.state?.backTo;
   // Chỉ cho quay về các trang danh sách nội bộ, không nhận URL ngoài từ state.
-  const backTo = typeof proposedBack === 'string' && (proposedBack === '/' || proposedBack.startsWith('/?') || proposedBack === '/explore' || proposedBack.startsWith('/explore?') || proposedBack === '/recommendations' || proposedBack.startsWith('/recommendations?')) ? proposedBack : '/';
+  const backTo = typeof proposedBack === 'string' && (proposedBack === '/favorites' || proposedBack === '/cart' || proposedBack === '/' || proposedBack.startsWith('/?') || proposedBack === '/explore' || proposedBack.startsWith('/explore?') || proposedBack === '/recommendations' || proposedBack.startsWith('/recommendations?')) ? proposedBack : '/';
   const { data, error, retry } = useResource<ProductDetail>(`/api/products/${encodeURIComponent(parent_asin)}`);
   useEffect(() => { window.scrollTo(0, 0); }, [parent_asin]);
   useEffect(() => {
@@ -61,12 +62,14 @@ function ProductContent({ data }: { data: ProductDetail }) {
         {data.rating_number > 0 && <div className="detail-meta">
           {data.rating_number > 0 && <Rating value={data.average_rating} count={data.rating_number} />}
         </div>}
+        {price !== null && <div className="detail-price"><Info aria-hidden="true" /><div><p>Giá ghi nhận trong nguồn <strong>{price} USD</strong></p><p className="muted">Giá từ dữ liệu Amazon, có thể đã thay đổi.</p></div></div>}
+        <div className="detail-buy"><ProductActions product={data} /><p className="muted">Mua sắm mô phỏng · Không thu tiền thực tế.</p></div>
         {features.length > 0 && <section className="detail-highlights" aria-labelledby="highlights-title">
           <h2 id="highlights-title"><ListChecks aria-hidden="true" /> Điểm nổi bật</h2>
           <ul>{features.slice(0, 4).map((feature, i) => <li key={i}>{feature}</li>)}</ul>
           {features.length > 4 && <details><summary>Xem thêm {features.length - 4} đặc điểm</summary><ul>{features.slice(4).map((feature, i) => <li key={i}>{feature}</li>)}</ul></details>}
         </section>}
-        {price !== null && <div className="detail-price"><Info aria-hidden="true" /><div><p>Giá ghi nhận trong nguồn <strong>{price} USD</strong></p><p className="muted">Giá từ dữ liệu Amazon, có thể đã thay đổi.</p></div></div>}
+
       </div>
     </div>
     {(description || specs.length > 0 || data.store) && <div className="detail-bottom">

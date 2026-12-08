@@ -20,7 +20,7 @@ test('recommendations load automatically and demo identity persists across reloa
   await page.reload();
   await expect(section.getByRole('heading', { name: 'Dành cho bạn' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Tài khoản', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('img', { name: 'Tài khoản: known', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tài khoản: known', exact: true })).toBeVisible();
   await expect(page.getByText('Đổi người dùng', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await page.getByRole('button', { name: 'new', exact: true }).click();
@@ -34,7 +34,7 @@ test('recommendations load automatically and demo identity persists across reloa
   await expect(page).toHaveURL('/login');
   await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('gameshelf-demo-user'))).toBeNull();
-  await expect(page.getByRole('img', { name: 'Tài khoản: known', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Tài khoản: known', exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toHaveCount(0);

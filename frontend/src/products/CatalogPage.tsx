@@ -29,7 +29,8 @@ export function CatalogPage() {
    * Đầu ra: void; cập nhật URL, xóa page cũ khi đổi bộ lọc.
    */
   function update(values: { q?: string; group?: string; page?: number }) {
-    const next = new URLSearchParams(params);
+    // Lấy URL mới nhất khi người dùng tìm kiếm rồi đổi bộ lọc liên tiếp.
+    const next = new URLSearchParams(window.location.search);
     next.delete('category');
     for (const [key, value] of Object.entries(values)) {
       if (value) next.set(key, String(value)); else next.delete(key);

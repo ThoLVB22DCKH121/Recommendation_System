@@ -10,6 +10,7 @@ test('search, category and pagination live in the URL; detail returns to filters
   await expect(page).toHaveURL(/q=Switch/);
   await page.getByRole('combobox', { name: 'Danh mục', exact: true }).selectOption('switch');
   await expect(page).toHaveURL(/group=switch/);
+  await expect(page).toHaveURL(/q=Switch/);
   await page.getByRole('button', { name: 'Trang sau' }).click();
   await expect(page).toHaveURL(/page=2/);
   await page.getByRole('link', { name: /Example Switch game/ }).click();

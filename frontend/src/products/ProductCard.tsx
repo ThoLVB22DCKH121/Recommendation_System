@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { Product } from './types';
 import { ProductImage, productImageUrls } from './ProductImage';
+import { ProductActions } from '../shop/ProductActions';
 import { Rating } from './Rating';
 import { formatPrice } from './price';
 
@@ -23,5 +24,6 @@ export function ProductCard({ product, backTo }: { product: Product; backTo: str
     <div className="card-meta"><Rating value={product.average_rating} />
       {price ? <strong className="product-price">{price} <span>USD</span></strong> : <span className="muted text-sm">Chưa có giá</span>}
     </div>
+    <ProductActions product={product} compact />
   </article>;
 }

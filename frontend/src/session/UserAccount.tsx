@@ -12,9 +12,9 @@ export function UserAccountLink() {
     navigate('/login', { replace: true });
   }
   if (profile.userId) return <>
-    <span className="user-trigger" role="img" aria-label={`Tài khoản: ${profile.userId}`} title={profile.userId}>
+    <Link to="/account" className="user-trigger" aria-label={`Tài khoản: ${profile.userId}`} title={profile.userId}>
       <UserRound aria-hidden="true" />
-    </span>
+    </Link>
     <button className="user-trigger" onClick={logout} aria-label="Đăng xuất" title="Đăng xuất">
       <LogOut aria-hidden="true" />
     </button>
