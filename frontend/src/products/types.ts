@@ -23,3 +23,22 @@ export interface ProductPage {
   total: number;
   total_pages: number;
 }
+
+export interface ProductReview {
+  review_id: number;
+  user_id: string;
+  rating: number;
+  title: string | null;
+  text: string | null;
+  reviewed_at: string;
+  helpful_vote: number;
+  verified_purchase: boolean;
+}
+
+export interface ReviewPage {
+  items: ProductReview[];
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+}

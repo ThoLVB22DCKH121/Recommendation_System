@@ -23,6 +23,13 @@ export async function mockApi(page: Page) {
   await page.route('https://invalid.example.test/**', route => route.abort());
   await page.route('**/api/products**', route => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/reviews')) {
+      const reviews = Array.from({ length: 6 }, (_, i) => ({ review_id: i + 1, user_id: `REVIEWER${i}`, rating: i === 0 ? 5 : 4,
+        title: `Review ${i + 1}`, text: i === 0 ? '<script>không chạy</script>' : 'Nhận xét từ API kiểm thử.', reviewed_at: '2024-01-02T00:00:00Z', helpful_vote: i, verified_purchase: i === 0 }));
+      const filtered = reviews.filter(item => !url.searchParams.has('rating') || item.rating === Number(url.searchParams.get('rating')));
+      const pageNumber = Number(url.searchParams.get('page') || 1);
+      return route.fulfill({ json: { items: filtered.slice((pageNumber - 1) * 5, pageNumber * 5), page: pageNumber, page_size: 5, total: filtered.length, total_pages: Math.ceil(filtered.length / 5) } });
+    }
     if (url.pathname.endsWith('/missing')) return route.fulfill({ status: 404, json: { detail: 'Product not found' } });
     if (url.searchParams.get('page_size') === '8') return route.fulfill({ json: {
       items: url.searchParams.get('group') === 'switch' ? popularItems.slice(3) : [],

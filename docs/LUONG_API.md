@@ -4,6 +4,7 @@
 
 - `GET /api/products`: tìm kiếm, lọc danh mục và phân trang catalog.
 - `GET /api/products/{parent_asin}`: chi tiết sản phẩm.
+- `GET /api/products/{parent_asin}/reviews?page=1&page_size=5&rating=5`: review từ bảng `reviews`, nối bằng `parent_asin`; `rating` tùy chọn. Sắp xếp `reviewed_at DESC, review_id DESC`. Không có review khớp trả danh sách rỗng.
 
 Không gọi mô hình. Thứ tự catalog hiện tại là `parent_asin`.
 

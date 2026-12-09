@@ -34,3 +34,24 @@ def get_product(connection, parent_asin):
     """
     return connection.execute("SELECT * FROM products WHERE parent_asin = %s",
                               (parent_asin,)).fetchone()
+
+
+def list_reviews(connection, parent_asin, *, page=1, page_size=5, rating=None):
+    """Lấy review của sản phẩm, mới nhất trước; dùng review_id để ổn định khi trùng ngày.
+
+    Đầu vào: kết nối PostgreSQL, parent_asin, phân trang và rating tùy chọn (1..5).
+    Đầu ra: (rows, total) trong cùng snapshot; không ghi dữ liệu.
+    """
+    connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+    where = " WHERE parent_asin = %s"
+    params = [parent_asin]
+    if rating is not None:
+        where += " AND rating = %s"
+        params.append(rating)
+    total = connection.execute("SELECT count(*) AS total FROM reviews" + where, params).fetchone()["total"]
+    rows = connection.execute(
+        "SELECT review_id, user_id, rating, title, text, reviewed_at, helpful_vote, verified_purchase "
+        "FROM reviews" + where + " ORDER BY reviewed_at DESC, review_id DESC LIMIT %s OFFSET %s",
+        [*params, page_size, (page - 1) * page_size],
+    ).fetchall()
+    return rows, total

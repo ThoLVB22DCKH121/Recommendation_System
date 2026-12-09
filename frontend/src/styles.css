@@ -172,6 +172,7 @@ button, .button, .primary-nav a { transition: background-color 160ms ease, color
 .product-image { border-radius: 6px; }
 .catalog-filters { display: flex; padding-bottom: 8px; }
 .catalog-filters label { display: flex; align-items: center; gap: 16px; }
+.catalog-filters label > span { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap; }
 .catalog-filters select { min-width: 180px; }
 .intro h1 { font-size: 28px; }
 .intro p { margin-top: 8px; }

@@ -4,11 +4,12 @@ import { useResource } from '../shared/useResource';
 import { ApiError } from '../shared/api';
 import { type ProductDetail } from './types';
 import { productImageUrls } from './ProductImage';
+import { ProductReviews } from './ProductReviews';
 import { ProductGallery } from './ProductGallery';
 import { ProductActions } from '../shop/ProductActions';
 import { Rating } from './Rating';
 import { formatPrice } from './price';
-import { ChevronLeft, Info, ListChecks, SlidersHorizontal } from 'lucide-react';
+import { ChevronLeft, Info, SlidersHorizontal } from 'lucide-react';
 import './detail.css';
 
 /**
@@ -47,8 +48,7 @@ function ProductContent({ data }: { data: ProductDetail }) {
   const images = productImageUrls(data.images);
   // Nhãn cuối trong đường dẫn danh mục là cấp cụ thể nhất.
   const category = data.categories.filter(value => value.trim()).at(-1) || data.main_category;
-  // Bỏ nội dung trắng để không dựng các khối mô tả/đặc điểm rỗng.
-  const features = data.features.filter(value => value.trim());
+  // Bỏ nội dung trắng để không dựng khối mô tả rỗng.
   const description = data.description.filter(value => value.trim()).join('\n\n');
   const longDescription = description.length > 700;
   const specs = Object.entries(data.details).filter(([, value]) => value !== null && value !== undefined && value !== '' &&
@@ -60,15 +60,10 @@ function ProductContent({ data }: { data: ProductDetail }) {
         {category && <div className="detail-tags"><span>{category}</span></div>}
         <h1>{data.title}</h1>
         {data.rating_number > 0 && <div className="detail-meta">
-          {data.rating_number > 0 && <Rating value={data.average_rating} count={data.rating_number} />}
+          <a className="review-jump" href="#product-reviews"><Rating value={data.average_rating} count={data.rating_number} /><span>Xem đánh giá</span></a>
         </div>}
         {price !== null && <div className="detail-price"><Info aria-hidden="true" /><div><p>Giá ghi nhận trong nguồn <strong>{price} USD</strong></p><p className="muted">Giá từ dữ liệu Amazon, có thể đã thay đổi.</p></div></div>}
         <div className="detail-buy"><ProductActions product={data} /><p className="muted">Mua sắm mô phỏng · Không thu tiền thực tế.</p></div>
-        {features.length > 0 && <section className="detail-highlights" aria-labelledby="highlights-title">
-          <h2 id="highlights-title"><ListChecks aria-hidden="true" /> Điểm nổi bật</h2>
-          <ul>{features.slice(0, 4).map((feature, i) => <li key={i}>{feature}</li>)}</ul>
-          {features.length > 4 && <details><summary>Xem thêm {features.length - 4} đặc điểm</summary><ul>{features.slice(4).map((feature, i) => <li key={i}>{feature}</li>)}</ul></details>}
-        </section>}
 
       </div>
     </div>
@@ -84,5 +79,6 @@ function ProductContent({ data }: { data: ProductDetail }) {
         {specs.length > 8 && <details className="more-specifications"><summary>Xem thêm {specs.length - 8} thông số</summary><dl className="specifications">{specs.slice(8).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>)}</dl></details>}
       </section>}
     </div>}
+    <ProductReviews product={data} />
   </article>;
 }

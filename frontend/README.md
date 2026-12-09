@@ -7,6 +7,7 @@ Chạy `npm.cmd ci`, `npm.cmd run dev` trong thư mục này. Vite dùng API bac
 - Khách xem các hàng danh mục; chọn hồ sơ demo để xem khuyến nghị theo đúng thứ tự model.
 - Trang khám phá có tìm kiếm, lọc nhóm và phân trang. Không sắp xếp riêng một trang rồi trình bày như toàn bộ catalog.
 - Thẻ và chi tiết sản phẩm có nút yêu thích, thêm vào giỏ. Sản phẩm thiếu giá không thêm vào giỏ được.
+- Trang chi tiết đọc review thật qua `/api/products/{parent_asin}/reviews`, lọc số sao và phân trang 5 nhận xét/lần; chưa hỗ trợ gửi review.
 - `/favorites`: danh sách đã lưu.
 - `/cart`: tăng/giảm số lượng, xóa sản phẩm, tổng tiền USD.
 - `/checkout`: điền thông tin giả, xác nhận mô phỏng rồi tạo đơn. Không yêu cầu thẻ, không thu tiền, không gọi backend đặt hàng.

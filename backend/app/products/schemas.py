@@ -1,5 +1,6 @@
 """Product response contracts and metadata presentation."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -32,3 +33,21 @@ class ProductPage(BaseModel):
     total_pages: int
 
 
+
+class ProductReview(BaseModel):
+    review_id: int
+    user_id: str
+    rating: float
+    title: str | None
+    text: str | None
+    reviewed_at: datetime
+    helpful_vote: int
+    verified_purchase: bool
+
+
+class ReviewPage(BaseModel):
+    items: list[ProductReview]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
