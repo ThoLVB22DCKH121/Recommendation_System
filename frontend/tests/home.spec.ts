@@ -113,3 +113,20 @@ test('shelf arrows move one product and stop at each edge without a scrollbar', 
   await expect(previous).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('signed-in home keeps catalog shelves when recommendations fail', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('gameshelf-demo-user', 'known'));
+  await page.route('**/api/auth/settings', route => route.fulfill({ json: { enabled: true } }));
+  let failed = false;
+  await page.route('**/api/recommendations?**', route => route.fulfill(failed
+    ? { status: 503, json: { detail: 'unavailable' } }
+    : { json: { items: [product], reason: 'known_user', strategy: 'lightgcn', has_more: false } }));
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Khuyến nghị', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Game Nintendo Switch', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Khám phá thế giới chơi của bạn.' })).toHaveCount(1);
+  failed = true;
+  await page.reload();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Game Nintendo Switch', exact: true })).toBeVisible();
+});

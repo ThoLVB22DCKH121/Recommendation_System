@@ -9,13 +9,17 @@ import { HomeBanner } from './HomeBanner';
 /**
  * Chờ cấu hình hồ sơ trước khi tải trang chủ phù hợp.
  * Đầu vào: Không có props; đọc context hồ sơ demo.
- * Đầu ra: JSX trạng thái tải/lỗi hoặc HomeContent theo userId hiện tại.
+ * Đầu ra: JSX banner, khuyến nghị khi có hồ sơ và các hàng danh mục luôn hiển thị.
  */
 export function HomePage() {
   const profile = useDemoProfile();
   if (profile.loading) return <p className="status-panel" role="status">Đang tải trang chủ…</p>;
   if (profile.error) return <div className="status-panel" role="alert"><p>Chưa tải được cấu hình trang chủ.</p><button onClick={profile.retry}>Thử lại</button></div>;
-  return profile.userId ? <HomeContent userId={profile.userId} /> : <CatalogHome />;
+  return <div className="home-page">
+    <HomeBanner />
+    {profile.userId && <HomeContent userId={profile.userId} />}
+    <CatalogHome />
+  </div>;
 }
 
 /**
@@ -27,8 +31,7 @@ function HomeContent({ userId }: { userId: string }) {
   // HomePage chỉ dựng component này sau khi đã có hồ sơ demo.
   const query = new URLSearchParams({ user_id: userId, limit: '8', page: '1' });
   const { data, error, retry } = useResource<RecommendationPage>(`/api/recommendations?${query}`);
-  return <div className="home-page">
-    <HomeBanner />
+  return <>
     {error && <div className="status-panel" role="alert"><p>Chưa tải được sản phẩm trang chủ.</p><button onClick={retry}>Thử lại</button></div>}
     {!data && !error && <p role="status">Đang tải sản phẩm…</p>}
     {!data && !error && <div className="shelf-track" aria-hidden="true">{[0, 1, 2, 3].map(value => <div className="skeleton" key={value} />)}</div>}
@@ -40,5 +43,5 @@ function HomeContent({ userId }: { userId: string }) {
         <Link className="see-all" to="/recommendations">Xem thêm gợi ý</Link></div>
       <ProductShelfTrack products={data.items} backTo="/" />
     </section>}
-  </div>;
+  </>;
 }

@@ -8,6 +8,8 @@
 
 Không gọi mô hình. Thứ tự catalog hiện tại là `parent_asin`.
 
+Catalog demo chỉ giữ sản phẩm xuất hiện trong `train_interactions.parquet`: nối `item_idx` với `item_mapping.parquet` để lấy `parent_asin`. Lần lọc database ngày 09/12/2026 giữ 25.527 sản phẩm; review của sản phẩm bị loại cũng được xóa, users và artifact mô hình giữ nguyên. Đây là thao tác dữ liệu một lần, không phải bộ lọc chạy trong API; khi nhập lại dữ liệu cần giữ cùng phạm vi train.
+
 ## Recommendations — kết quả cá nhân hóa
 
 `GET /api/recommendations?user_id=...&page=1&limit=24` gọi service mô hình để lấy danh sách `parent_asin`, cắt trang rồi ghép metadata từ PostgreSQL.
@@ -20,12 +22,12 @@ Backend và frontend giữ nguyên item và thứ tự service mô hình trả v
 
 Frontend gọi `GET /api/recommendations?user_id=...&limit=8&page=1` và hiển thị trực tiếp `items` thành hàng Dành cho bạn. Không còn module home ở backend.
 
-Khách chưa chọn user: frontend gọi products để hiển thị các hàng catalog. Đã chọn user: gọi recommendations để hiển thị Dành cho bạn. Bấm Xem thêm gợi ý mở recommendations, giữ cùng thứ tự model.
+Frontend luôn gọi products để hiển thị các hàng catalog. Đã chọn user: gọi thêm recommendations để hiển thị Dành cho bạn phía trên. Lỗi tải khuyến nghị không làm mất các hàng catalog. Bấm Xem thêm gợi ý mở recommendations, giữ cùng thứ tự model.
 
 ```mermaid
 flowchart TD
-    UI[Trang chủ] --> Q{Có hồ sơ?}
-    Q -->|Chưa| P[GET /api/products theo nhóm catalog]
+    UI[Trang chủ] --> P[GET /api/products theo nhóm catalog]
+    UI --> Q{Có hồ sơ?}
     Q -->|Có| L[GET /api/recommendations]
     L --> R[recommend: phân trang]
     R --> M[Service mô hình]

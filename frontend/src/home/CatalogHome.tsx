@@ -3,18 +3,16 @@ import { useResource } from '../shared/useResource';
 import { groupTitles } from '../products/catalogGroups';
 import { type ProductPage } from '../products/types';
 import { ProductShelfTrack } from '../products/ProductShelfTrack';
-import { HomeBanner } from './HomeBanner';
 
 /**
- * Hiển thị danh mục thông thường khi chưa chọn hồ sơ demo.
+ * Hiển thị các hàng danh mục cho cả khách và hồ sơ đã đăng nhập.
  * Đầu vào: Không có props; dùng các nhóm sản phẩm đã khai báo.
  * Đầu ra: JSX mỗi danh mục một hàng; chỉ gọi API sản phẩm.
  */
 export function CatalogHome() {
-  return <div className="home-page">
-    <HomeBanner />
+  return <>
     {Object.entries(groupTitles).map(([group, title]) => <CatalogShelf key={group} group={group} title={title} />)}
-  </div>;
+  </>;
 }
 
 /**
