@@ -1,5 +1,6 @@
 """Nạp artifact một lần, tính điểm LightGCN trực tiếp theo hồ sơ."""
 
+import pickle
 from functools import lru_cache
 from threading import Lock
 
@@ -7,7 +8,6 @@ import numpy as np
 import pyarrow.parquet as pq
 
 from recommender.config import get_settings
-
 
 
 class ModelUnavailable(RuntimeError):
@@ -26,6 +26,8 @@ def _mapping(path, index_column, id_column):
 
 
 class LightGCN:
+    strategy = 'lightgcn'
+
     def __init__(self, directory):
         """Nạp và kiểm tra embedding, mapping và lịch sử train.
         """
@@ -67,20 +69,33 @@ _load_lock = Lock()
 
 
 @lru_cache(maxsize=1)
-def _load_model(directory):
+def _load_model(directory, model_name='lightgcn', history_scope='train'):
     """Nạp và cache bộ artifact gần nhất trong tiến trình.
+
+    Đầu vào: directory: thư mục artifact; model_name: loại mô hình; cả hai tạo khóa cache.
+    Đầu ra: mô hình được chọn; chuyển lỗi đọc/kiểm tra dữ liệu thành ModelUnavailable.
     """
     try:
+        if model_name == 'sasrectext':
+            from recommender.sasrectext import SASRecTextRanker
+            return SASRecTextRanker(directory, history_scope=history_scope)
+        if model_name != 'lightgcn':
+            raise ValueError('Unsupported recommendation model')
         return LightGCN(directory)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise ModelUnavailable("Invalid LightGCN bundle") from exc
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError, EOFError, pickle.UnpicklingError) as exc:
+        raise ModelUnavailable('Invalid recommendation bundle') from exc
 
 
 def get_model():
     """Lấy mô hình dùng chung, tránh nạp trùng khi request đến đồng thời.
+
+    Đầu vào: Không có tham số; đường dẫn lấy từ cấu hình.
+    Đầu ra: mô hình đã cache hoặc mới nạp; ModelUnavailable nếu artifact lỗi.
     """
     with _load_lock:
-        return _load_model(get_settings().recommendation_artifacts)
+        settings = get_settings()
+        return _load_model(settings.recommendation_artifacts, settings.recommendation_model,
+                           settings.sasrectext_history_scope)
 
 
 def get_ranked_products(user_id):

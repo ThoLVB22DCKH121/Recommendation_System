@@ -18,3 +18,7 @@ work/review-import/
 
 # Temporary pytest directories created inside the workspace.
 work/pytest-*/
+
+# SASRecText checkpoint and serving histories stay local.
+ml/artifacts/sasrectext/*
+!ml/artifacts/sasrectext/.gitkeep
