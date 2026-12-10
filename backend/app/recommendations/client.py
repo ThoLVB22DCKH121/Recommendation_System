@@ -1,7 +1,6 @@
 """HTTP client tới Recommendation Service; backend không nạp model."""
 
 from functools import lru_cache
-from typing import Literal
 
 import httpx
 from pydantic import BaseModel
@@ -16,7 +15,6 @@ class ModelUnavailable(RuntimeError):
 
 class Ranking(BaseModel):
     parent_asins: list[str] | None
-    strategy: Literal['lightgcn', 'sasrectext'] = 'lightgcn'
 
 
 @lru_cache(maxsize=1)
@@ -41,16 +39,7 @@ def _get(path, params, schema):
 
 
 def get_ranked_products(user_id):
-    """Đầu vào: user_id hoặc None. Đầu ra: thứ tự parent_asin theo chính sách mô hình; None nếu khách/ID lạ."""
-    ranking = get_ranking(user_id)
-    return ranking.parent_asins if ranking is not None else None
-
-
-def get_ranking(user_id):
-    """Đầu vào: ID demo hoặc None. Đầu ra: thứ tự và tên mô hình thực tế từ service; khách trả None."""
-    if not user_id:
-        return None
-    return _get('/v1/ranking', {'user_id': user_id}, Ranking)
+    return _get('/v1/ranking', {'user_id': user_id}, Ranking).parent_asins
 
 
 def get_demo_users(offset):

@@ -1,14 +1,10 @@
-"""Kiểm chứng checkpoint, ngữ cảnh và API SASRecText; không huấn luyện."""
-
+"""Kiểm tra thứ tự, checkpoint/mapping và lịch sử SASRecText; không huấn luyện."""
 import json
 import numpy as np
 import pytest
 import torch
-from fastapi.testclient import TestClient
-from recommender import main, service
-from recommender.config import get_settings
-from recommender.sasrectext import SASRecTextRanker
-from recommender.sasrectext_pipeline import MODEL_DEFAULTS, PIPELINE_VERSION, Recommender, SASRecText, sha256_file
+from sasrectext_demo import SASRecTextRanker
+from sasrectext_demo.model import MODEL_DEFAULTS, PIPELINE_VERSION, Recommender, SASRecText, sha256_file
 
 
 def portable_bundle(model, cfg, catalog, dataset_fingerprint, example, epoch, best_score, feature_info):
@@ -18,6 +14,7 @@ def portable_bundle(model, cfg, catalog, dataset_fingerprint, example, epoch, be
             'item_tokens': catalog['item_tokens'], 'catalog': catalog['catalog'],
             'dataset_fingerprint': dataset_fingerprint, 'demo_example': example,
             'epoch': int(epoch), 'best_valid_ndcg@10': float(best_score), 'feature_info': dict(feature_info)}
+
 
 
 @pytest.fixture
@@ -41,6 +38,7 @@ def sas_bundle(tmp_path):
     return tmp_path
 
 
+
 def test_web_ranking_matches_portable_demo_at_10_and_20(sas_bundle):
     """Đầu vào: cùng checkpoint/lịch sử. Đầu ra: thứ tự Top-10/20 bằng demo gốc, E giữ nguyên và PAD bị loại."""
     ranker = SASRecTextRanker(sas_bundle)
@@ -55,6 +53,7 @@ def test_web_ranking_matches_portable_demo_at_10_and_20(sas_bundle):
     assert ranker.rank('unknown') is None
 
 
+
 def test_stable_ties_keep_history_candidates(sas_bundle):
     """Đầu vào: mọi điểm bằng nhau. Đầu ra: hòa theo ID tăng dần, vẫn giữ sản phẩm lịch sử."""
     ranker = SASRecTextRanker(sas_bundle)
@@ -64,6 +63,7 @@ def test_stable_ties_keep_history_candidates(sas_bundle):
                 parameter.zero_()
         ranker.recommender.candidates = ranker.recommender.model.candidate_vectors()
     assert ranker.rank('known') == ranker.recommender.tokens[1:]
+
 
 
 @pytest.mark.parametrize('corruption', ['checkpoint_hash', 'split', 'padding_id', 'out_of_range', 'empty', 'boolean_id'])
@@ -82,6 +82,7 @@ def test_reject_mismatched_or_invalid_histories(sas_bundle, corruption):
         SASRecTextRanker(sas_bundle)
 
 
+
 def test_histories_change_cache_namespace(sas_bundle):
     """Đầu vào: cùng trọng số nhưng khác ngữ cảnh. Đầu ra: key cache phiên bản khác."""
     first = SASRecTextRanker(sas_bundle).cache_version
@@ -91,27 +92,6 @@ def test_histories_change_cache_namespace(sas_bundle):
     path.write_text(json.dumps(manifest))
     assert SASRecTextRanker(sas_bundle).cache_version != first
 
-
-def test_sasrectext_http_profiles_ranking_and_missing_bundle(sas_bundle, monkeypatch, tmp_path):
-    """Đầu vào: service chọn SASRecText. Đầu ra: hồ sơ từ train, API đúng model/thứ tự và bundle thiếu báo lỗi."""
-    monkeypatch.setenv('RECOMMENDATION_MODEL', 'sasrectext')
-    monkeypatch.setenv('SASRECTEXT_HISTORY_SCOPE', 'train')
-    monkeypatch.setenv('RECOMMENDATION_ARTIFACTS', str(sas_bundle))
-    monkeypatch.setenv('REDIS_URL', '')
-    get_settings.cache_clear()
-    service._load_model.cache_clear()
-    try:
-        with TestClient(main.app) as client:
-            assert client.get('/v1/users').json()['users'] == ['known', 'other']
-            result = client.get('/v1/ranking?user_id=known').json()
-            assert result['strategy'] == 'sasrectext'
-            assert result['parent_asins'] == service.get_model().rank('known')
-            assert client.get('/v1/ranking?user_id=missing').json()['parent_asins'] is None
-        with pytest.raises(service.ModelUnavailable):
-            service._load_model(tmp_path / 'missing', 'sasrectext')
-    finally:
-        get_settings.cache_clear()
-        service._load_model.cache_clear()
 
 
 def test_display_history_exceeds_50_while_context_uses_last_50_eligible_items(sas_bundle):

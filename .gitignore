@@ -19,6 +19,9 @@ work/review-import/
 # Temporary pytest directories created inside the workspace.
 work/pytest-*/
 
-# SASRecText checkpoint and serving histories stay local.
+# SASRecText serving bundle: publish only the four reviewed handoff files.
 ml/artifacts/sasrectext/*
-!ml/artifacts/sasrectext/.gitkeep
+!ml/artifacts/sasrectext/best.pt
+!ml/artifacts/sasrectext/histories.json
+!ml/artifacts/sasrectext/observed_histories.json
+!ml/artifacts/sasrectext/artifact_manifest.json

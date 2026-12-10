@@ -7,6 +7,6 @@ from backend.app.products.schemas import ProductCard
 
 class RecommendationPage(BaseModel):
     items: list[ProductCard]
-    strategy: Literal["lightgcn", "sasrectext"] | None
+    strategy: Literal["lightgcn"] | None
     reason: Literal["known_user", "guest", "unknown_user"]
     has_more: bool

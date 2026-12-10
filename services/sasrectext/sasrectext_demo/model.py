@@ -1,7 +1,7 @@
 """Kiến trúc và nạp checkpoint SASRecText–BLaIR phục vụ suy luận web.
 
 Trích nguyên định nghĩa mô hình và Recommender từ pipeline đã kiểm chứng.
-Nguồn và giấy phép: THIRD_PARTY_NOTICES_SASRecText.txt.
+Nguồn và giấy phép: THIRD_PARTY_NOTICES.txt ở thư mục dịch vụ.
 """
 
 import hashlib

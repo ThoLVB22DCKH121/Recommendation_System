@@ -2,12 +2,17 @@
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from threading import Lock
 
 import torch
 
-from recommender.sasrectext_pipeline import MODEL_DEFAULTS, Recommender, sha256_file
+from .model import MODEL_DEFAULTS, Recommender, sha256_file
+
+
+class SASRecTextUnavailable(RuntimeError):
+    """Checkpoint hoặc kết quả suy luận không hợp lệ; không trả kết quả thay thế."""
 
 
 class SASRecTextRanker:
@@ -111,8 +116,21 @@ class SASRecTextRanker:
             lengths = torch.tensor([len(history)], dtype=torch.long)
             scores = self.recommender.model(sequence, lengths, self.recommender.candidates)[0].float()
             if not torch.isfinite(scores).all():
-                from recommender.service import ModelUnavailable
-                raise ModelUnavailable('Non-finite inference scores')
+                raise SASRecTextUnavailable('Non-finite inference scores')
             scores[0] = -torch.inf
             order = torch.argsort(scores, descending=True, stable=True).tolist()
         return [self.recommender.tokens[i] for i in order if i != 0]
+
+    @torch.inference_mode()
+    def recommend(self, user_id, k=10):
+        """Đầu vào: user_id và K=10/20. Đầu ra: ASIN, hạng, điểm và metadata checkpoint; ID lạ trả None."""
+        if type(k) is not int or k not in {10, 20}:
+            raise ValueError('K must be 10 or 20')
+        history = self.context_parent_asins(user_id)
+        if history is None:
+            return None
+        with self._lock:
+            rows = self.recommender.recommend(history, k=k, exclude_history=False)
+        if len(rows) != min(k, len(self.recommender.tokens) - 1) or any(not math.isfinite(row['score']) for row in rows):
+            raise SASRecTextUnavailable('Non-finite inference scores')
+        return rows

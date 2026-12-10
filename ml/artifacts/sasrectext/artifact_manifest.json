@@ -1,0 +1,26 @@
+{
+  "model": "SASRecText + BLaIR",
+  "reported_epoch": 38,
+  "history_scope": "all_observed",
+  "max_context_length": 50,
+  "display_history_limit": null,
+  "topk": [
+    10,
+    20
+  ],
+  "exclude_history": false,
+  "files": {
+    "best.pt": {
+      "bytes": 86854773,
+      "sha256": "f2b9a32cb5c429a345e91eca5f67a59f13d6a6da934dd8c63039454a21e588c1"
+    },
+    "histories.json": {
+      "bytes": 12666634,
+      "sha256": "9328503204fec460102d3831c6a59e62925db6314cf2450ea64014f3bbfc4f14"
+    },
+    "observed_histories.json": {
+      "bytes": 21466206,
+      "sha256": "17e0aa5c74c12b06781d6ec6828c2b70b107041b7d025c30cdd00a9e04788c56"
+    }
+  }
+}

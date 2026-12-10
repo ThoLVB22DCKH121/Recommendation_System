@@ -1,0 +1,5 @@
+# Preserve the exact reviewed SASRecText artifact bytes on every platform.
+ml/artifacts/sasrectext/best.pt binary
+ml/artifacts/sasrectext/histories.json binary
+ml/artifacts/sasrectext/observed_histories.json binary
+ml/artifacts/sasrectext/artifact_manifest.json text eol=lf
