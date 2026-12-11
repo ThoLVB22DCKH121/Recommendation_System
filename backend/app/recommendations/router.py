@@ -8,7 +8,7 @@ import psycopg
 
 from backend.app.core.config import recommendation_demo_enabled
 from backend.app.core.db import get_connection
-from backend.app.recommendations.schemas import RecommendationPage
+from backend.app.recommendations.schemas import ModelName, RecommendationPage
 from backend.app.recommendations.client import ModelUnavailable
 from backend.app.recommendations.service import UnknownUser, recommend
 
@@ -23,6 +23,7 @@ def recommendations(
     user_id: Annotated[str, Query(min_length=1, max_length=100, pattern=r"^[^\s\x00]+$")],
     limit: Annotated[int, Query(ge=1, le=50)] = 8,
     page: Annotated[int, Query(ge=1, le=1000000)] = 1,
+    model: ModelName = "lightgcn",
 ):
     """Cấp một trang khuyến nghị cá nhân; chỉ nhận hồ sơ đã chọn.
 
@@ -33,7 +34,7 @@ def recommendations(
     if not recommendation_demo_enabled():
         raise HTTPException(status_code=403, detail="Dataset-user demo is disabled")
     try:
-        return recommend(connection, user_id, limit, offset=(page - 1) * limit)
+        return recommend(connection, user_id, limit, offset=(page - 1) * limit, model=model)
     except UnknownUser:
         raise HTTPException(status_code=404, detail="Recommendation user not found") from None
     except ModelUnavailable:

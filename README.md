@@ -1,45 +1,44 @@
 # Hệ thống khuyến nghị sản phẩm
 
-Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụng **LightGCN**
+Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụng **LightGCN, SASRecText và GRU4Rec-style**
 để gợi ý sản phẩm cho từng người dùng.
 
 ## Chức năng chính
 
 - Tìm kiếm sản phẩm, lọc danh mục và xem chi tiết.
-- Tự hiển thị khuyến nghị khi vào trang chủ.
+- Tự hiển thị khuyến nghị khi vào trang chủ; user đã đăng nhập có nút đổi LightGCN/SASRecText/GRU4Rec-style.
 - “Xem thêm gợi ý” mở trang Dành cho bạn, mỗi trang 24 sản phẩm; xem chi tiết rồi quay lại vẫn giữ trang đang xem.
 - Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có cuộn và phân trang.
 - Đăng nhập và đổi hồ sơ demo tại trang `/login`.
 - Giao diện sáng với tông xanh–đồng, hỗ trợ điện thoại.
 - Thẻ ảnh ngang bo góc: 5 thẻ/hàng desktop, 2 trên tablet, 1 trên điện thoại. Rê chuột tự chuyển ảnh mỗi 1,5 giây; rời chuột về ảnh đầu. Cảm ứng và chế độ giảm chuyển động không tự chạy.
 
-Trang chủ khách hiển thị các hàng danh mục từ catalog. Trang chủ đã đăng nhập hiển thị hàng Dành cho bạn, giữ nguyên thứ tự model; không chia khuyến nghị theo danh mục.
+Trang chủ khách hiển thị các hàng danh mục từ catalog. Trang chủ đã đăng nhập giữ các hàng danh mục và thêm hàng Dành cho bạn, giữ nguyên thứ tự model; không chia khuyến nghị theo danh mục.
 Bấm Đăng nhập ở góc trang → chọn user trong danh sách có cuộn → tự động về trang chủ để xem hàng Dành cho bạn. Muốn đổi user, đăng xuất rồi chọn hồ sơ khác trên trang đăng nhập. Nút Đăng xuất xóa hồ sơ đã chọn và đưa về `/login`.
 Chưa chọn hồ sơ: gọi API `/api/products` theo từng danh mục để duyệt sản phẩm.
 Đã chọn hồ sơ: gọi API khuyến nghị theo model; có thể đổi sang hồ sơ khác.
 Tạm thời chưa khuyến nghị cho hồ sơ ngoài mô hình.
 Recommendations chỉ phân trang và ghép metadata theo parent_asin, không lọc theo danh mục/rating, không loại trùng hay xếp hạng lại kết quả service mô hình.
 Model, metadata và API liên kết sản phẩm bằng `parent_asin`, không dùng `asin` của biến thể.
-Mọi item của model có metadata; chỉ loại sản phẩm đã tương tác trong train. Phân trang trực tiếp theo thứ tự model.
+Mọi item của ba model có metadata. LightGCN loại tương tác train; SASRecText giữ chính sách checkpoint (`exclude_history=False`); GRU4Rec-style cũng giữ item đã tương tác. Phân trang trực tiếp theo thứ tự model đã chọn.
 “Xem tất cả” mở danh mục để duyệt sản phẩm.
 
-Trang chủ gọi `/api/recommendations?user_id=...&limit=8&page=1` để hiển thị Dành cho bạn. Xem thêm dùng cùng API và giữ nguyên thứ tự.
+Trang chủ gọi `/api/recommendations?user_id=...&model=lightgcn&limit=8&page=1` để hiển thị Dành cho bạn. Xem thêm dùng cùng API và giữ nguyên thứ tự.
 
 ## Luồng sử dụng
 
 ```mermaid
 flowchart TD
     A["Vào trang chủ"] --> B{"Đã chọn người dùng?"}
-    B -->|Chưa| C["Xem danh sách sản phẩm theo danh mục"]
-    B -->|Rồi| D["LightGCN gợi ý theo lịch sử"]
+    A --> C["Xem danh sách sản phẩm theo danh mục"]
+    B -->|Rồi| D["Chọn LightGCN, SASRecText hoặc GRU4Rec-style"]
     C --> E["Chọn sản phẩm để xem chi tiết"]
     D --> E
     F["Đổi người dùng"] --> D
 ```
 
 Khách mới duyệt danh sách sản phẩm qua API catalog. Khi chọn người dùng, hệ thống lấy
-các sản phẩm phù hợp từ mô hình và loại những sản phẩm đã tương tác trong tập
-train. Đăng nhập demo chỉ chọn hồ sơ từ dữ liệu Amazon và lưu trong tab hiện tại; không xác thực bằng mật khẩu.
+các sản phẩm phù hợp từ mô hình đã chọn, giữ chính sách lịch sử của từng mô hình. Đăng nhập demo chỉ chọn hồ sơ từ dữ liệu Amazon và lưu trong tab hiện tại; không xác thực bằng mật khẩu.
 
 ## Công nghệ và thư mục
 
@@ -47,9 +46,9 @@ train. Đăng nhập demo chỉ chọn hồ sơ từ dữ liệu Amazon và lưu
 | --- | --- | --- |
 | Giao diện | React, TypeScript, Vite, Tailwind CSS | `frontend/` |
 | Catalog API / BFF | FastAPI, HTTPX | `backend/app/` |
-| Recommendation Service | FastAPI, NumPy | `services/recommendation/` |
+| Recommendation Service | FastAPI, NumPy, PyTorch CPU | `services/recommendation/` |
 | Dữ liệu sản phẩm | PostgreSQL | Cấu hình trong `compose.yaml` |
-| Mô hình khuyến nghị | LightGCN, NumPy | `ml/artifacts/lightgcn/` |
+| Mô hình khuyến nghị | LightGCN, SASRecText + BLaIR, GRU4Rec-style | `ml/artifacts/` |
 
 Frontend chia theo chức năng trong `frontend/src/`:
 
@@ -114,12 +113,13 @@ cập nhật biểu thức cột trong database hiện có. Đổi `.env` cần 
 **Dữ liệu cần có:** PostgreSQL phải có bảng `products` và dữ liệu sản phẩm.
 Metadata lớn không được lưu trên Git. Hiện thiếu `backend/import_products.py`,
 nên bản clone mới chưa có công cụ nhập dữ liệu; cần khôi phục công cụ này hoặc
-khôi phục cơ sở dữ liệu đã có. Giữ đầy đủ bộ tệp mô hình trong `ml/artifacts/lightgcn/`.
+khôi phục cơ sở dữ liệu đã có. Giữ đầy đủ bộ tệp LightGCN trong `ml/artifacts/lightgcn/` và `best.pt`, `histories.json` trong `ml/artifacts/sasrectext/`. GRU4Rec-style cần `best_model.pt`, `item_mapping.json`, `data_config.json`, `train.parquet` trong `ml/artifacts/gru4rec-style/`. History được dựng từ train, gồm target cuối đã quan sát, tối đa 50 item. SASRecText không dùng `observed_histories.json` khi phục vụ. Hai file history/checkpoint phải cùng phiên bản. Catalog hiện có 25.612 sản phẩm sau khi bổ sung 85 metadata cho SASRecText.
 
 ## Chạy Python local và kiểm thử
 
 ```powershell
 python -m venv .venv
+.\.venv\Scripts\python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 .\.venv\Scripts\python -m pip install -e './backend[dev]' -e './services/recommendation[dev]'
 ```
 
@@ -141,7 +141,7 @@ nhập lại cùng dữ liệu có thể tạo review trùng. Các báo cáo imp
 
 ## Tính khuyến nghị
 
-Service nạp embeddings, mapping và lịch sử train một lần vào bộ nhớ. Mỗi request
+Service nạp ba mô hình cùng mapping và lịch sử train một lần vào bộ nhớ. SASRecText dùng kiến trúc từ notebook, vector BLaIR trong checkpoint và bảng ứng viên sau adaptor tính sẵn ở chế độ eval. Mỗi request
 xếp hạng lại bằng model; không lưu kết quả theo user. Backend chỉ phân trang và
 ghép metadata từ PostgreSQL, giữ nguyên thứ tự trả về.
 Thay artifact khi service đã dừng, rồi khởi động lại để nạp bộ mới.

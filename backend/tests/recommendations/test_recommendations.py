@@ -85,3 +85,23 @@ class NoFallbackTests(unittest.TestCase):
             with self.assertRaises(service.UnknownUser):
                 service.recommend(connection, 'new', 8)
         connection.execute.assert_not_called()
+
+
+class ModelSelectionTests(unittest.TestCase):
+    def test_selected_model_reaches_service_and_response(self):
+        """Đầu vào: model ở query; đầu ra: chuyển đúng model và strategy, model lạ trả 422."""
+        app.dependency_overrides[get_connection] = lambda: None
+        self.addCleanup(app.dependency_overrides.clear)
+        with TestClient(app) as client, patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), patch.object(service, 'get_ranked_products', return_value=['B', 'A']) as ranking, patch.object(service.repository, 'fetch_ranked', return_value=[]) as fetch:
+            response = client.get('/api/recommendations?user_id=known&model=sasrectext&limit=1&page=2')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()['strategy'], 'sasrectext')
+            self.assertFalse(response.json()['has_more'])
+            ranking.assert_called_once_with('known', 'sasrectext')
+            fetch.assert_called_once_with(None, ['B', 'A'], 1, 1)
+            ranking.reset_mock()
+            response = client.get('/api/recommendations?user_id=known&model=gru4rec&limit=1&page=2')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()['strategy'], 'gru4rec')
+            ranking.assert_called_once_with('known', 'gru4rec')
+            self.assertEqual(client.get('/api/recommendations?user_id=known&model=invalid').status_code, 422)

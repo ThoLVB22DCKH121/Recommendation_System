@@ -8,7 +8,7 @@ def test_each_request_recomputes_ranking(tmp_path, monkeypatch, make_bundle):
     make_bundle(tmp_path)
     model = service.LightGCN(tmp_path)
     model.rank = Mock(wraps=model.rank)
-    monkeypatch.setattr(service, 'get_model', lambda: model)
+    monkeypatch.setattr(service, 'get_model', lambda model_name="lightgcn": model)
     assert service.get_ranked_products('known') == ['B', 'C', 'D']
     assert service.get_ranked_products('known') == ['B', 'C', 'D']
     assert model.rank.call_count == 2

@@ -12,6 +12,7 @@ def test_ranking_and_profiles_over_http(monkeypatch):
         """Đầu vào: HTTP request. Đầu ra: hợp đồng API giả cho đúng endpoint/query."""
         if request.url.path == '/v1/ranking':
             assert request.url.params['user_id'] == 'known'
+            assert request.url.params['model'] in ('lightgcn', 'sasrectext', 'gru4rec')
             return httpx.Response(200, json={'parent_asins': ['D', 'B']})
         assert request.url.path == '/v1/users'
         assert request.url.params['offset'] == '50'
@@ -19,6 +20,8 @@ def test_ranking_and_profiles_over_http(monkeypatch):
     with httpx.Client(base_url='http://recommendation', transport=httpx.MockTransport(handle)) as http:
         monkeypatch.setattr(client, 'get_client', lambda: http)
         assert client.get_ranked_products('known') == ['D', 'B']
+        assert client.get_ranked_products('known', 'sasrectext') == ['D', 'B']
+        assert client.get_ranked_products('known', 'gru4rec') == ['D', 'B']
         assert client.get_demo_users(50) == {'users': ['other'], 'total': 51, 'next_offset': None}
 
 

@@ -1,0 +1,4 @@
+split,before_filter,kept,excluded,kept_users,coverage_percent
+train,625062,530300,94762,94762,84.84
+valid,94762,94599,163,94599,99.83
+test,94762,94262,500,94262,99.47

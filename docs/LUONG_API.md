@@ -8,21 +8,23 @@
 
 Không gọi mô hình. Thứ tự catalog hiện tại là `parent_asin`.
 
-Catalog demo chỉ giữ sản phẩm xuất hiện trong `train_interactions.parquet`: nối `item_idx` với `item_mapping.parquet` để lấy `parent_asin`. Lần lọc database ngày 09/12/2026 giữ 25.527 sản phẩm; review của sản phẩm bị loại cũng được xóa, users và artifact mô hình giữ nguyên. Đây là thao tác dữ liệu một lần, không phải bộ lọc chạy trong API; khi nhập lại dữ liệu cần giữ cùng phạm vi train.
+Catalog ban đầu giữ 25.527 sản phẩm train LightGCN. Khi tích hợp SASRecText, bổ sung 85 metadata từ bản sao lưu local để phủ đầy đủ hai mô hình: tổng 25.612 sản phẩm. Không khôi phục review đã xóa của 85 sản phẩm này. Users và artifacts giữ nguyên; không lọc kết quả mô hình vì thiếu metadata. Khi nhập dữ liệu mới cần phủ hợp các `parent_asin` của ba mô hình. GRU4Rec-style dùng cùng 25.527 sản phẩm với LightGCN, không cần bổ sung metadata.
 
 ## Recommendations — kết quả cá nhân hóa
 
-`GET /api/recommendations?user_id=...&page=1&limit=24` gọi service mô hình để lấy danh sách `parent_asin`, cắt trang rồi ghép metadata từ PostgreSQL.
+`GET /api/recommendations?user_id=...&model=sasrectext&page=1&limit=24` gọi service mô hình để lấy danh sách `parent_asin`, cắt trang rồi ghép metadata từ PostgreSQL.
+
+`model` nhận `lightgcn` (mặc định), `sasrectext` hoặc `gru4rec`; giá trị khác trả `422`. Response `strategy` là tên mô hình đã chọn.
 
 `user_id` là bắt buộc: thiếu ID trả `422`, ID không có trong model trả `404`. Hồ sơ hợp lệ hết kết quả vẫn trả `200` với `items: []`. Sản phẩm trả trường `images` gốc.
 
-Backend và frontend giữ nguyên item và thứ tự service mô hình trả về: không lọc nhóm, rating, ảnh; không loại trùng, thêm item hay xếp hạng lại. Service mô hình vẫn giữ quy tắc loại tương tác train hiện có trước khi trả kết quả.
+Backend và frontend giữ nguyên item và thứ tự service mô hình trả về: không lọc nhóm, rating, ảnh; không loại trùng, thêm item hay xếp hạng lại. LightGCN loại tương tác train. SASRecText dùng `histories.json` (train) và giữ `exclude_history` từ checkpoint; bản hiện tại là `False`, chỉ loại PAD. Không dùng `observed_histories.json` hoặc `demo_example` làm lịch sử phục vụ.
 
 ## Home — trình bày trang chủ
 
-Frontend gọi `GET /api/recommendations?user_id=...&limit=8&page=1` và hiển thị trực tiếp `items` thành hàng Dành cho bạn. Không còn module home ở backend.
+Frontend gọi `GET /api/recommendations?user_id=...&model=...&limit=8&page=1` và hiển thị trực tiếp `items` thành hàng Dành cho bạn. Không còn module home ở backend.
 
-Frontend luôn gọi products để hiển thị các hàng catalog. Đã chọn user: gọi thêm recommendations để hiển thị Dành cho bạn phía trên. Lỗi tải khuyến nghị không làm mất các hàng catalog. Bấm Xem thêm gợi ý mở recommendations, giữ cùng thứ tự model.
+Frontend luôn gọi products để hiển thị các hàng catalog. Đã chọn user: gọi thêm recommendations để hiển thị Dành cho bạn phía trên. Lỗi tải khuyến nghị không làm mất các hàng catalog. Nút LightGCN/SASRecText/GRU4Rec-style chỉ hiện khi đăng nhập, nhớ lựa chọn trong tab. Đổi model hủy request cũ và tải lại hàng Dành cho bạn. Bấm Xem thêm gợi ý mở recommendations, giữ model trong URL khi phân trang và quay lại từ chi tiết.
 
 ```mermaid
 flowchart TD
@@ -45,4 +47,8 @@ flowchart TD
 
 ## Service mô hình nội bộ
 
-`/health` kiểm tra sẵn sàng, `/v1/ranking` trả thứ tự ID và `/v1/users` trả danh sách hồ sơ. Frontend chỉ gọi backend, không gọi trực tiếp service mô hình.
+`/health` kiểm tra sẵn sàng sau khi nạp ba model, `/v1/ranking?user_id=...&model=...` trả thứ tự ID và `/v1/users` trả danh sách hồ sơ. Frontend chỉ gọi backend, không gọi trực tiếp service mô hình.
+
+SASRecText dùng kiến trúc từ notebook, PyTorch CPU và `best.pt` chứa cả BLaIR embedding. Vector ứng viên sau adaptor được tính một lần ở chế độ eval; ranking tính mới mỗi request. Không tải BLaIR, không chạy training và không dùng Redis khi phục vụ.
+
+GRU4Rec-style nạp `best_model.pt`, `item_mapping.json`, `data_config.json` và `train.parquet` từ `ml/artifacts/gru4rec-style/`. History phục vụ lấy mẫu train cuối theo `history_length_original`, rồi timestamp; ghép thêm target đã quan sát và giữ 50 item cuối. Không đọc validation/test. Giữ nguyên thứ tự mô hình, không loại history; cột điểm 0 ứng với item ID 1 vì PAD không nằm trong ứng viên. Bằng điểm ưu tiên item ID nhỏ.

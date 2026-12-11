@@ -1,93 +1,47 @@
-"""Nạp artifact một lần, tính điểm LightGCN trực tiếp theo hồ sơ."""
+"""Nạp mỗi mô hình một lần; tính ranking mới theo user và mô hình được chọn."""
 
 from functools import lru_cache
 from threading import Lock
-
-import numpy as np
-import pyarrow.parquet as pq
+from typing import Literal
 
 from recommender.config import get_settings
+from recommender.lightgcn import LightGCN
 
-
-
-class ModelUnavailable(RuntimeError):
-    """Artifacts are absent, corrupt or incompatible; never return fake scores."""
-
-
-def _mapping(path, index_column, id_column):
-    """Đọc ID theo chỉ số embedding, không theo thứ tự hàng Parquet.
-    """
-    table = pq.read_table(path, columns=[index_column, id_column])
-    indices = table[index_column].to_numpy()
-    identifiers = table[id_column].to_pylist()
-
-    # Thứ tự dòng Parquet có thể khác chỉ số vector; sắp lại theo cột index.
-    return [identifiers[i] for i in np.argsort(indices)]
-
-
-class LightGCN:
-    def __init__(self, directory):
-        """Nạp và kiểm tra embedding, mapping và lịch sử train.
-        """
-        # Nạp embedding; mmap_mode="r" để tránh copy vào RAM, allow_pickle=False để an toàn.
-        self.users = np.load(directory / "user_emb.npy", mmap_mode="r", allow_pickle=False)
-        self.items = np.load(directory / "item_emb.npy", mmap_mode="r", allow_pickle=False)
-
-
-        # Mapping nối ID nghiệp vụ với đúng hàng trong ma trận embedding.
-        self.user_ids = _mapping(directory / "user_mapping.parquet", "user_idx", "user_id")
-        self.user_indices = {user_id: index for index, user_id in enumerate(self.user_ids)}
-        self.parent_asins = _mapping(directory / "item_mapping.parquet", "item_idx", "parent_asin")
-
-        # Chỉ dùng train để loại item đã thấy; validation/test dành cho đánh giá.
-        train = pq.read_table(directory / "train_interactions.parquet", columns=["user_idx", "item_idx"])
-        u, i = train["user_idx"].to_numpy(), train["item_idx"].to_numpy()
-
-        # Gom item theo user; offsets xác định đoạn lịch sử của từng hồ sơ.
-        self.seen_items = i[np.argsort(u, kind="stable")]
-        self.offsets = np.concatenate(([0], np.cumsum(np.bincount(u, minlength=len(self.users)))))
-
-    def rank(self, user_id):
-        """Xếp hạng bằng tích vô hướng, không chuẩn hóa cosine; chỉ loại tương tác train.
-        """
-        user = self.user_indices.get(user_id)
-        if user is None:
-            return None
-
-        # Tích vô hướng tính đồng thời điểm của user với toàn bộ item.
-        scores = self.items @ self.users[user]
-
-        scores[self.seen_items[self.offsets[user]:self.offsets[user + 1]]] = -np.inf
-        # Giữ thứ tự index khi bằng điểm; giữ đủ danh sách cho các trang tiếp theo.
-        order = np.argsort(-scores, kind="stable")
-        return [self.parent_asins[index] for index in order if np.isfinite(scores[index])]
-
-
+ModelName = Literal['lightgcn', 'sasrectext', 'gru4rec']
 _load_lock = Lock()
 
 
-@lru_cache(maxsize=1)
-def _load_model(directory):
-    """Nạp và cache bộ artifact gần nhất trong tiến trình.
-    """
+class ModelUnavailable(RuntimeError):
+    """Không thể nạp hoặc chạy artifacts của mô hình."""
+
+
+@lru_cache(maxsize=3)
+def _load_model(directory, model_name):
+    """Đầu vào: thư mục và tên model; đầu ra: model đã nạp, dùng chung trong tiến trình."""
     try:
-        return LightGCN(directory)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise ModelUnavailable("Invalid LightGCN bundle") from exc
+        if model_name == 'lightgcn':
+            return LightGCN(directory)
+        if model_name == 'gru4rec':
+            from recommender.gru4rec import GRU4RecRecommender
+            return GRU4RecRecommender(directory)
+        from recommender.sasrectext import SASRecTextRecommender
+        return SASRecTextRecommender(directory)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        raise ModelUnavailable(f'Cannot load {model_name}') from exc
 
 
-def get_model():
-    """Lấy mô hình dùng chung, tránh nạp trùng khi request đến đồng thời.
-    """
+def get_model(model_name: ModelName = 'lightgcn'):
+    """Đầu vào: tên mô hình; đầu ra: instance tương ứng, khóa để tránh nạp trùng giữa các request."""
+    settings = get_settings()
+    directory = {
+        'lightgcn': settings.recommendation_artifacts,
+        'sasrectext': settings.sasrectext_artifacts,
+        'gru4rec': settings.gru4rec_artifacts,
+    }[model_name]
     with _load_lock:
-        return _load_model(get_settings().recommendation_artifacts)
+        return _load_model(directory, model_name)
 
 
-def get_ranked_products(user_id):
-    """Đầu vào: user_id demo. Đầu ra: thứ tự parent_asin tính mới, None nếu khách/ID lạ.
-
-    Giữ model trong bộ nhớ, không lưu kết quả xếp hạng giữa các request.
-    """
-    if not user_id:
-        return None
-    return get_model().rank(user_id)
+def get_ranked_products(user_id, model_name: ModelName = 'lightgcn'):
+    """Đầu vào: user_id và tên model; đầu ra: ranking parent_asin, None nếu hồ sơ không tồn tại."""
+    return get_model(model_name).rank(user_id)

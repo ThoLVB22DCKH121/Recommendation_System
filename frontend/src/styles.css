@@ -234,3 +234,16 @@ button, .button, .primary-nav a { transition: background-color 160ms ease, color
   .login-layout { border-radius: 16px; }
   .login-panel { padding: 24px; }
 }
+
+/* Chọn mô hình độc lập với trạng thái tải/lỗi để luôn đổi lại được. */
+.recommendation-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.model-switch { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.model-switch button { border-color: transparent; border-radius: 10px; font-weight: 600; }
+.model-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+@media (max-width: 640px) {
+  .recommendation-shelf > .shelf-heading { flex-direction: column; align-items: stretch; gap: 16px; }
+  .recommendation-controls { justify-content: space-between; gap: 12px; }
+  .model-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .model-switch button { padding-inline: 4px; font-size: 13px; }
+}

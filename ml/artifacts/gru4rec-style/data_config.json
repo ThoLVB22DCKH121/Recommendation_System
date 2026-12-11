@@ -1,0 +1,70 @@
+{
+  "dataset": "Amazon Reviews 2023 / Video_Games",
+  "domain": "Video_Games",
+  "version": "video-games-common-full-v2",
+  "source": "5-core / last_out_w_his",
+  "urls": {
+    "train": "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/benchmark/5core/last_out_w_his/Video_Games.train.csv.gz",
+    "valid": "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/benchmark/5core/last_out_w_his/Video_Games.valid.csv.gz",
+    "test": "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/benchmark/5core/last_out_w_his/Video_Games.test.csv.gz"
+  },
+  "seed": 42,
+  "requested_users": null,
+  "selected_users": 94762,
+  "max_history": 50,
+  "rating_filter": null,
+  "sampling": "all users from source training split",
+  "scope": "full Video_Games 5-core; not all Amazon categories or raw reviews",
+  "candidate_catalog": "union of all source train targets and truncated train histories",
+  "evaluation": "full-ranking, warm target and warm input history, nonempty history",
+  "history_item_masking": false,
+  "padding_id": 0,
+  "model_input": "history_ids",
+  "label": "target_id",
+  "timestamp_meaning": "review time; original source numeric unit preserved",
+  "source_scan": {
+    "source_train_rows": 625062,
+    "source_train_users": 94762
+  },
+  "audit": {
+    "sampled_users": 94762,
+    "candidate_items": 25527,
+    "train": {
+      "all_rows": 625062,
+      "kept_rows": 530300,
+      "excluded_rows": 94762,
+      "unknown_target_rows": 0,
+      "unknown_history_rows": 0,
+      "empty_history_rows": 94762
+    },
+    "valid": {
+      "all_rows": 94762,
+      "kept_rows": 94599,
+      "excluded_rows": 163,
+      "unknown_target_rows": 163,
+      "unknown_history_rows": 0,
+      "empty_history_rows": 0
+    },
+    "test": {
+      "all_rows": 94762,
+      "kept_rows": 94262,
+      "excluded_rows": 500,
+      "unknown_target_rows": 345,
+      "unknown_history_rows": 163,
+      "empty_history_rows": 0
+    },
+    "chronology": {
+      "users_with_equal_split_timestamps": 12
+    }
+  },
+  "truncated_rows": {
+    "train": 12668,
+    "valid": 434,
+    "test": 453
+  },
+  "source_sha256": {
+    "train": "8fc67ba1742502d48def246b362a3af190ed1e8f323e2684812766c7b52602bb",
+    "valid": "14304a11e3bd42241a71a0f80ae96bd4041c650229417c58839e7bd83fad150f",
+    "test": "7ae7ee03468cc3c1589cdf3d815ad1bfa3a358bb8b385097689d2aad296744b6"
+  }
+}

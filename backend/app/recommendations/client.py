@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from backend.app.core.config import get_settings
 from backend.app.auth.schemas import DemoUsers
+from backend.app.recommendations.schemas import ModelName
 
 
 class ModelUnavailable(RuntimeError):
@@ -38,8 +39,9 @@ def _get(path, params, schema):
         raise ModelUnavailable('Recommendation service unavailable') from exc
 
 
-def get_ranked_products(user_id):
-    return _get('/v1/ranking', {'user_id': user_id}, Ranking).parent_asins
+def get_ranked_products(user_id, model: ModelName = 'lightgcn'):
+    """Đầu vào: user_id và model; đầu ra: danh sách ID từ đúng mô hình được chọn."""
+    return _get('/v1/ranking', {'user_id': user_id, 'model': model}, Ranking).parent_asins
 
 
 def get_demo_users(offset):

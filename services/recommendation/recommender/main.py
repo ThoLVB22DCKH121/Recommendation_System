@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from recommender.service import get_model, get_ranked_products
+from recommender.service import ModelName, ModelUnavailable, get_model, get_ranked_products
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,10 @@ class DemoUsers(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app):
+    """Đầu vào: app; đầu ra: lifespan nạp ba mô hình trước khi nhận request."""
     await run_in_threadpool(get_model)
+    await run_in_threadpool(get_model, 'sasrectext')
+    await run_in_threadpool(get_model, 'gru4rec')
     yield
 
 
@@ -39,8 +42,9 @@ def health():
 
 
 @app.get('/v1/ranking', response_model=Ranking)
-def ranking(user_id: Annotated[str, Query(min_length=1, max_length=100, pattern=r'^[^\s\x00]+$')]):
-    return {'parent_asins': get_ranked_products(user_id)}
+def ranking(user_id: Annotated[str, Query(min_length=1, max_length=100, pattern=r'^[^\s\x00]+$')], model: ModelName = 'lightgcn'):
+    """Đầu vào: user_id và model; đầu ra: ID xếp hạng nguyên thứ tự của model đã chọn."""
+    return {'parent_asins': get_ranked_products(user_id, model)}
 
 
 @app.get('/v1/users', response_model=DemoUsers)
@@ -49,3 +53,10 @@ def users(offset: Annotated[int, Query(ge=0, le=1000000)] = 0):
     end = offset + 50
     return {'users': ids[offset:end], 'total': len(ids),
             'next_offset': end if end < len(ids) else None}
+
+
+@app.exception_handler(ModelUnavailable)
+def model_unavailable(request, exc):
+    """Đầu vào: lỗi mô hình nội bộ; đầu ra: HTTP 503 không lộ đường dẫn artifacts."""
+    logger.error('Recommendation model unavailable', exc_info=exc)
+    return JSONResponse(status_code=503, content={'detail': 'Recommendation model unavailable'})

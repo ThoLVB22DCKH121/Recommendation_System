@@ -23,9 +23,13 @@ services:
   recommendation:
     build: ./services/recommendation
     environment:
-      RECOMMENDATION_ARTIFACTS: /artifacts
+      RECOMMENDATION_ARTIFACTS: /artifacts/lightgcn
+      SASRECTEXT_ARTIFACTS: /artifacts/sasrectext
+      GRU4REC_ARTIFACTS: /artifacts/gru4rec-style
     volumes:
-      - ./ml/artifacts/lightgcn:/artifacts:ro
+      - ./ml/artifacts/lightgcn:/artifacts/lightgcn:ro
+      - ./ml/artifacts/sasrectext:/artifacts/sasrectext:ro
+      - ./ml/artifacts/gru4rec-style:/artifacts/gru4rec-style:ro
     ports:
       - "127.0.0.1:8001:8001"
     healthcheck:
