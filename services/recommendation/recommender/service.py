@@ -45,3 +45,11 @@ def get_model(model_name: ModelName = 'lightgcn'):
 def get_ranked_products(user_id, model_name: ModelName = 'lightgcn'):
     """Đầu vào: user_id và tên model; đầu ra: ranking parent_asin, None nếu hồ sơ không tồn tại."""
     return get_model(model_name).rank(user_id)
+
+
+def get_user_history(user_id):
+    """Lấy lịch sử dùng chung để đối chiếu ba mô hình.
+
+    Đầu vào: user_id; đầu ra: parent_asin từ train LightGCN hoặc None nếu hồ sơ lạ.
+    """
+    return get_model('lightgcn').history(user_id)

@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { Check, Package, Heart, ShoppingBag, UserRound } from 'lucide-react';
+import { Check, Package, Heart, History, ShoppingBag, UserRound } from 'lucide-react';
 import { useDemoProfile } from '../session/DemoProfile';
 import { money, useShop } from './ShopProvider';
 
@@ -8,7 +8,7 @@ export function AccountPage() {
   const profile = useDemoProfile();
   const shop = useShop();
   return <><header className="intro shop-heading"><p className="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Tài khoản & đơn hàng</h1><p>Những lựa chọn của bạn, ở cùng một nơi.</p></header>
-    <section className="profile-panel"><div className="profile-avatar"><UserRound aria-hidden="true" /></div><div><h2>{profile.userId ? 'Hồ sơ demo' : 'Bạn đang khám phá với tư cách khách'}</h2><p className="profile-id">{profile.userId || 'Đăng nhập để xem gợi ý cá nhân hóa từ mô hình.'}</p></div>{!profile.userId && <Link className="button primary" to="/login">Chọn hồ sơ demo</Link>}</section>
+    <section className="profile-panel"><div className="profile-avatar"><UserRound aria-hidden="true" /></div><div><h2>{profile.userId ? 'Hồ sơ demo' : 'Bạn đang khám phá với tư cách khách'}</h2><p className="profile-id">{profile.userId || 'Đăng nhập để xem gợi ý cá nhân hóa từ mô hình.'}</p></div>{profile.userId ? <Link className="button" to="/history"><History aria-hidden="true" /> Lịch sử tương tác</Link> : <Link className="button primary" to="/login">Chọn hồ sơ demo</Link>}</section>
     <div className="account-stats"><Link to="/favorites"><Heart aria-hidden="true" /><strong>{shop.favorites.length}</strong><span>Yêu thích</span></Link><Link to="/cart"><ShoppingBag aria-hidden="true" /><strong>{shop.cart.reduce((sum, item) => sum + item.quantity, 0)}</strong><span>Trong giỏ hàng</span></Link><a href="#orders"><Package aria-hidden="true" /><strong>{shop.orders.length}</strong><span>Đơn mô phỏng</span></a></div>
     <section id="orders" className="orders-section"><div className="shelf-heading"><h2>Đơn hàng của bạn</h2><span className="demo-badge">Mô phỏng</span></div><p className="muted">Lưu riêng theo hồ sơ trên trình duyệt này. Xóa dữ liệu trình duyệt sẽ xóa lịch sử.</p>
       {!shop.orders.length ? <div className="shop-empty"><Package aria-hidden="true" /><h3>Chưa có đơn hàng</h3><p>Đơn hàng đầu tiên sẽ xuất hiện ở đây.</p><Link className="button" to="/explore">Khám phá cửa hàng</Link></div> : <div className="orders-list">{shop.orders.map(order => <Link className="order-row" to={`/orders/${order.id}`} key={order.id}><div><strong>GS-{order.id.slice(0, 8).toUpperCase()}</strong><p>{new Date(order.createdAt).toLocaleDateString('vi-VN')} · {order.items.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm</p></div><span className="demo-badge">Đã tạo mô phỏng</span><strong>{money(order.total)}</strong></Link>)}</div>}

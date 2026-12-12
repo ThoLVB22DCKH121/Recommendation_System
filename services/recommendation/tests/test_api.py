@@ -24,6 +24,11 @@ def test_ranking_users_and_readiness(tmp_path, monkeypatch, make_bundle):
             assert client.get('/v1/ranking?user_id=a%20b').status_code == 422
             assert client.get('/v1/ranking?user_id=known&model=invalid').status_code == 422
             assert client.get('/v1/ranking?user_id=known&model=sasrectext').json() == {'parent_asins': ['B', 'C', 'D']}
+            assert client.get('/v1/history?user_id=known').json() == {'parent_asins': ['A']}
+            assert client.get('/v1/history?user_id=other').json() == {'parent_asins': ['D']}
+            assert client.get('/v1/history?user_id=new').json() == {'parent_asins': None}
+            assert client.get('/v1/history').status_code == 422
+            assert client.get('/v1/history?user_id=a%20b').status_code == 422
     finally:
         get_settings.cache_clear()
 

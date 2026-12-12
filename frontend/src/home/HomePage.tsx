@@ -6,6 +6,7 @@ import { ProductShelfTrack } from '../products/ProductShelfTrack';
 import { CatalogHome } from './CatalogHome';
 import { useDemoProfile } from '../session/DemoProfile';
 import { HomeBanner } from './HomeBanner';
+import { InteractionHistoryShelf } from '../recommendations/InteractionHistoryShelf';
 
 /**
  * Chờ cấu hình hồ sơ trước khi tải trang chủ phù hợp.
@@ -18,7 +19,7 @@ export function HomePage() {
   if (profile.error) return <div className="status-panel" role="alert"><p>Chưa tải được cấu hình trang chủ.</p><button onClick={profile.retry}>Thử lại</button></div>;
   return <div className="home-page">
     <HomeBanner />
-    {profile.userId && <HomeContent userId={profile.userId} />}
+    {profile.userId && <><HomeContent userId={profile.userId} /><InteractionHistoryShelf userId={profile.userId} /></>}
     <CatalogHome />
   </div>;
 }

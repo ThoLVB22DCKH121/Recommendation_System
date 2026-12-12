@@ -12,6 +12,7 @@ import { CartPage } from './shop/CartPage';
 import { CheckoutPage } from './shop/CheckoutPage';
 import { AccountPage, OrderPage } from './shop/AccountPage';
 import { RecommendationListPage } from './recommendations/RecommendationListPage';
+import { InteractionHistoryPage } from './recommendations/InteractionHistoryPage';
 
 /**
  * Ghép khung giao diện, tìm kiếm, hồ sơ và các route.
@@ -48,6 +49,7 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/explore" element={<CatalogPage />} />
       <Route path="/recommendations" element={<RecommendationListPage />} />
+      <Route path="/history" element={<InteractionHistoryPage />} />
       <Route path="/products/:parent_asin" element={<ProductDetailPage />} />
       <Route path="*" element={<div className="status-panel"><h1>Trang không tồn tại</h1><Link to="/">Về trang chủ</Link></div>} />
     </Routes></main>

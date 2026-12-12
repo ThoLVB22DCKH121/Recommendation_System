@@ -22,7 +22,7 @@ export function ProductDetailPage() {
   const location = useLocation();
   const proposedBack = location.state?.backTo;
   // Chỉ cho quay về các trang danh sách nội bộ, không nhận URL ngoài từ state.
-  const backTo = typeof proposedBack === 'string' && (proposedBack === '/favorites' || proposedBack === '/cart' || proposedBack === '/' || proposedBack.startsWith('/?') || proposedBack === '/explore' || proposedBack.startsWith('/explore?') || proposedBack === '/recommendations' || proposedBack.startsWith('/recommendations?')) ? proposedBack : '/';
+  const backTo = typeof proposedBack === 'string' && (proposedBack === '/favorites' || proposedBack === '/cart' || proposedBack === '/' || proposedBack.startsWith('/?') || proposedBack === '/explore' || proposedBack.startsWith('/explore?') || proposedBack === '/recommendations' || proposedBack.startsWith('/recommendations?') || proposedBack === '/history' || proposedBack.startsWith('/history?')) ? proposedBack : '/';
   const { data, error, retry } = useResource<ProductDetail>(`/api/products/${encodeURIComponent(parent_asin)}`);
   useEffect(() => { window.scrollTo(0, 0); }, [parent_asin]);
   useEffect(() => {

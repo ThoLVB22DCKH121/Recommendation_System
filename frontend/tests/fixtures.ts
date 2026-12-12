@@ -20,6 +20,9 @@ export async function mockApi(page: Page) {
   await page.route('**/api/{recommendations,auth}**', route => route.fulfill({ json:
     route.request().url().includes('/auth/settings') ? { enabled: false }
       : { items: popularItems, strategy: null, reason: 'guest' } }));
+  await page.route('**/api/recommendations/history?**', route => route.fulfill({ json: {
+    items: [], page: 1, page_size: 10, total: 0, total_pages: 0,
+  } }));
   await page.route('https://invalid.example.test/**', route => route.abort());
   await page.route('**/api/products**', route => {
     const url = new URL(route.request().url());

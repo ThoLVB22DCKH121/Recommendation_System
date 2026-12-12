@@ -92,7 +92,7 @@ class ModelSelectionTests(unittest.TestCase):
         """Đầu vào: model ở query; đầu ra: chuyển đúng model và strategy, model lạ trả 422."""
         app.dependency_overrides[get_connection] = lambda: None
         self.addCleanup(app.dependency_overrides.clear)
-        with TestClient(app) as client, patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), patch.object(service, 'get_ranked_products', return_value=['B', 'A']) as ranking, patch.object(service.repository, 'fetch_ranked', return_value=[]) as fetch:
+        with TestClient(app) as client, patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), patch.object(service, 'get_ranked_products', return_value=['B', 'A']) as ranking, patch.object(service.repository, 'fetch_products_in_order', return_value=[]) as fetch:
             response = client.get('/api/recommendations?user_id=known&model=sasrectext&limit=1&page=2')
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()['strategy'], 'sasrectext')

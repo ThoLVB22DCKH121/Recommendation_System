@@ -8,6 +8,7 @@ Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụ
 - Tìm kiếm sản phẩm, lọc danh mục và xem chi tiết.
 - Tự hiển thị khuyến nghị khi vào trang chủ; user đã đăng nhập có nút đổi LightGCN/SASRecText/GRU4Rec-style.
 - “Xem thêm gợi ý” mở trang Dành cho bạn, mỗi trang 24 sản phẩm; xem chi tiết rồi quay lại vẫn giữ trang đang xem.
+- Hàng “Lịch sử tương tác” nằm ngay dưới Dành cho bạn, lấy từ tập train LightGCN và giữ nguyên khi đổi mô hình. “Xem tất cả” mở `/history`, 10 sản phẩm/trang, 5 thẻ/hàng desktop; cũng truy cập được từ trang tài khoản.
 - Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có cuộn và phân trang.
 - Đăng nhập và đổi hồ sơ demo tại trang `/login`.
 - Giao diện sáng với tông xanh–đồng, hỗ trợ điện thoại.

@@ -7,6 +7,7 @@ test('personalized list paginates, preserves the return page and resets after ch
   await page.addInitScript(() => sessionStorage.setItem('gameshelf-demo-user', 'known'));
   await page.route('**/api/{recommendations,auth}**', route => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/history')) return route.fallback();
     if (url.pathname.endsWith('/auth/settings')) return route.fulfill({ json: { enabled: true } });
     if (url.pathname.endsWith('/auth/users')) return route.fulfill({ json: { users: ['known', 'other'], total: 2, next_offset: null } });
     const second = url.searchParams.get('page') === '2';

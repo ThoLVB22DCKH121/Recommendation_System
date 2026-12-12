@@ -15,6 +15,7 @@ test('home shelves open the catalog and detail returns home', async ({ page }) =
   await expect(page).toHaveURL(/\/explore\?group=switch$/);
   await expect(page.getByRole('heading', { name: 'Game Nintendo Switch' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Trang chủ' }).click();
+  await expect(page).toHaveURL('/');
   await page.getByRole('searchbox', { name: 'Tên sản phẩm' }).fill('Switch');
   await page.getByRole('searchbox', { name: 'Tên sản phẩm' }).press('Enter');
   await expect(page).toHaveURL(/\/explore\?q=Switch/);

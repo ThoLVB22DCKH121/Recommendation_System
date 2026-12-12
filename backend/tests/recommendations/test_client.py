@@ -14,6 +14,9 @@ def test_ranking_and_profiles_over_http(monkeypatch):
             assert request.url.params['user_id'] == 'known'
             assert request.url.params['model'] in ('lightgcn', 'sasrectext', 'gru4rec')
             return httpx.Response(200, json={'parent_asins': ['D', 'B']})
+        if request.url.path == '/v1/history':
+            assert dict(request.url.params) == {'user_id': 'known'}
+            return httpx.Response(200, json={'parent_asins': ['C', 'A']})
         assert request.url.path == '/v1/users'
         assert request.url.params['offset'] == '50'
         return httpx.Response(200, json={'users': ['other'], 'total': 51, 'next_offset': None})
@@ -22,11 +25,13 @@ def test_ranking_and_profiles_over_http(monkeypatch):
         assert client.get_ranked_products('known') == ['D', 'B']
         assert client.get_ranked_products('known', 'sasrectext') == ['D', 'B']
         assert client.get_ranked_products('known', 'gru4rec') == ['D', 'B']
+        assert client.get_user_history('known') == ['C', 'A']
         assert client.get_demo_users(50) == {'users': ['other'], 'total': 51, 'next_offset': None}
 
 
 @pytest.mark.parametrize('failure', ['timeout', 'offline', '503', 'invalid_json', 'invalid_schema'])
-def test_service_failures_are_unavailable(monkeypatch, failure):
+@pytest.mark.parametrize('loader', [client.get_ranked_products, client.get_user_history])
+def test_service_failures_are_unavailable(monkeypatch, failure, loader):
     """Đầu vào: lỗi kết nối, timeout hoặc response sai. Đầu ra: lỗi chung để router trả 503."""
     def handle(request):
         """Đầu vào: request. Đầu ra: lỗi dịch vụ giả lập để kiểm tra ranh giới mạng."""
@@ -42,4 +47,4 @@ def test_service_failures_are_unavailable(monkeypatch, failure):
     with httpx.Client(base_url='http://recommendation', transport=httpx.MockTransport(handle)) as http:
         monkeypatch.setattr(client, 'get_client', lambda: http)
         with pytest.raises(client.ModelUnavailable):
-            client.get_ranked_products('known')
+            loader('known')

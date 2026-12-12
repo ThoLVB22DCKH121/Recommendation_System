@@ -20,7 +20,7 @@ def test_raw_images_work_for_catalog_detail_and_recommendations(images):
          patch('backend.app.products.repository.get_product', return_value=row), \
          patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), \
          patch('backend.app.recommendations.service.get_ranked_products', return_value=['A']), \
-         patch('backend.app.recommendations.repository.fetch_ranked', return_value=[row]):
+         patch('backend.app.recommendations.repository.fetch_products_in_order', return_value=[row]):
         for path in ['/api/products', '/api/products/A', '/api/recommendations?user_id=known']:
             response = client.get(path)
             assert response.status_code == 200
@@ -37,7 +37,7 @@ def test_known_user_with_no_results_is_successful():
     with TestClient(app) as client, \
          patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), \
          patch('backend.app.recommendations.service.get_ranked_products', return_value=[]), \
-         patch('backend.app.recommendations.repository.fetch_ranked', return_value=[]):
+         patch('backend.app.recommendations.repository.fetch_products_in_order', return_value=[]):
         response = client.get('/api/recommendations?user_id=known')
     assert response.status_code == 200
     assert response.json() == dict(items=[], strategy='lightgcn', reason='known_user', has_more=False)

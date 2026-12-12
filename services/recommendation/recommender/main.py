@@ -9,12 +9,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from recommender.service import ModelName, ModelUnavailable, get_model, get_ranked_products
+from recommender.service import ModelName, ModelUnavailable, get_model, get_ranked_products, get_user_history
 
 logger = logging.getLogger(__name__)
 
 
-class Ranking(BaseModel):
+class ProductIds(BaseModel):
     parent_asins: list[str] | None
 
 
@@ -41,10 +41,16 @@ def health():
     return {'status': 'ok'}
 
 
-@app.get('/v1/ranking', response_model=Ranking)
+@app.get('/v1/ranking', response_model=ProductIds)
 def ranking(user_id: Annotated[str, Query(min_length=1, max_length=100, pattern=r'^[^\s\x00]+$')], model: ModelName = 'lightgcn'):
     """Đầu vào: user_id và model; đầu ra: ID xếp hạng nguyên thứ tự của model đã chọn."""
     return {'parent_asins': get_ranked_products(user_id, model)}
+
+
+@app.get('/v1/history', response_model=ProductIds)
+def history(user_id: Annotated[str, Query(min_length=1, max_length=100, pattern=r'^[^\s\x00]+$')]):
+    """Đầu vào: user_id; đầu ra: các parent_asin train LightGCN, không phụ thuộc model đề xuất."""
+    return {'parent_asins': get_user_history(user_id)}
 
 
 @app.get('/v1/users', response_model=DemoUsers)

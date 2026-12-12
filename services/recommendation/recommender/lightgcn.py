@@ -36,6 +36,18 @@ class LightGCN:
         self.seen_items = i[np.argsort(u, kind="stable")]
         self.offsets = np.concatenate(([0], np.cumsum(np.bincount(u, minlength=len(self.users)))))
 
+    def history(self, user_id):
+        """Lấy sản phẩm đã tương tác trong train, giữ thứ tự dòng của từng user.
+
+        Đầu vào: user_id Amazon; đầu ra: danh sách parent_asin, None nếu không có hồ sơ.
+        Dùng dữ liệu đã nạp, không tính điểm hoặc đọc các split validation/test.
+        """
+        user = self.user_indices.get(user_id)
+        if user is None:
+            return None
+        indices = self.seen_items[self.offsets[user]:self.offsets[user + 1]]
+        return [self.parent_asins[index] for index in indices]
+
     def rank(self, user_id):
         """Xếp hạng bằng tích vô hướng, không chuẩn hóa cosine; chỉ loại tương tác train.
         """

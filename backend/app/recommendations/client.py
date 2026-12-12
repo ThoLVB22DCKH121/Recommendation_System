@@ -14,7 +14,7 @@ class ModelUnavailable(RuntimeError):
     """Dịch vụ khuyến nghị không sẵn sàng; router chuyển thành HTTP 503."""
 
 
-class Ranking(BaseModel):
+class ProductIds(BaseModel):
     parent_asins: list[str] | None
 
 
@@ -41,7 +41,12 @@ def _get(path, params, schema):
 
 def get_ranked_products(user_id, model: ModelName = 'lightgcn'):
     """Đầu vào: user_id và model; đầu ra: danh sách ID từ đúng mô hình được chọn."""
-    return _get('/v1/ranking', {'user_id': user_id, 'model': model}, Ranking).parent_asins
+    return _get('/v1/ranking', {'user_id': user_id, 'model': model}, ProductIds).parent_asins
+
+
+def get_user_history(user_id):
+    """Đầu vào: user_id; đầu ra: parent_asin từ train LightGCN, None nếu không có hồ sơ."""
+    return _get('/v1/history', {'user_id': user_id}, ProductIds).parent_asins
 
 
 def get_demo_users(offset):
