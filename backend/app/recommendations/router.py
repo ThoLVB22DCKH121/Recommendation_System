@@ -1,4 +1,4 @@
-"""Recommendations for explicitly enabled dataset-user demos."""
+"""Khuyến nghị và lịch sử tương tác của hồ sơ demo."""
 
 import logging
 from typing import Annotated
@@ -6,7 +6,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 import psycopg
 
-from backend.app.core.config import recommendation_demo_enabled
 from backend.app.core.db import get_connection
 from backend.app.recommendations.schemas import ModelName, RecommendationPage
 from backend.app.products.schemas import ProductPage
@@ -27,13 +26,8 @@ def recommendations(
     model: ModelName = "lightgcn",
 ):
     """Cấp một trang khuyến nghị cá nhân; chỉ nhận hồ sơ đã chọn.
-
-    Đầu vào: response, connection; limit: số item/trang; page: trang từ 1; user_id: ID demo bắt buộc.
-    Đầu ra: Dict items, strategy, reason, has_more; HTTP 404 nếu ID không tồn tại, 403 nếu tắt demo, 503 nếu mô hình lỗi.
     """
     response.headers["Cache-Control"] = "no-store"
-    if not recommendation_demo_enabled():
-        raise HTTPException(status_code=403, detail="Dataset-user demo is disabled")
     try:
         return recommend(connection, user_id, limit, offset=(page - 1) * limit, model=model)
     except UnknownUser:
@@ -56,8 +50,6 @@ def history(
     Đầu vào: user_id, limit và page; đầu ra: ProductPage, 404 nếu hồ sơ lạ, 503 nếu lỗi service.
     """
     response.headers["Cache-Control"] = "no-store"
-    if not recommendation_demo_enabled():
-        raise HTTPException(status_code=403, detail="Dataset-user demo is disabled")
     try:
         return interaction_history(connection, user_id, limit, page)
     except UnknownUser:

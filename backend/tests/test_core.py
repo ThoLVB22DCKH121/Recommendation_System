@@ -10,7 +10,7 @@ import psycopg
 from pydantic import ValidationError
 from psycopg_pool import PoolTimeout
 
-from backend.app.core.config import Settings, get_settings, recommendation_demo_enabled
+from backend.app.core.config import Settings, get_settings
 from backend.app.core.db import get_connection, create_pool
 from backend.app.core.errors import database_error_handler
 from backend.app.main import app, lifespan
@@ -58,13 +58,13 @@ def test_pool_timeout_is_sanitized():
 
 def test_settings_are_shared_until_explicit_reload(monkeypatch):
     """Đầu vào: thay biến môi trường sau lần đọc đầu. Đầu ra: cấu hình không đổi cho đến khi xóa cache."""
-    monkeypatch.setenv('RECOMMENDATION_DEMO_ENABLED', 'true')
+    monkeypatch.setenv('DB_POOL_MAX_SIZE', '6')
     first = get_settings()
-    monkeypatch.setenv('RECOMMENDATION_DEMO_ENABLED', 'false')
+    monkeypatch.setenv('DB_POOL_MAX_SIZE', '8')
     assert get_settings() is first
-    assert recommendation_demo_enabled() is True
+    assert get_settings().db_pool_max_size == 6
     get_settings.cache_clear()
-    assert recommendation_demo_enabled() is False
+    assert get_settings().db_pool_max_size == 8
 
 
 @pytest.mark.skipif(not os.getenv('TEST_DATABASE_URL'), reason='Set TEST_DATABASE_URL')

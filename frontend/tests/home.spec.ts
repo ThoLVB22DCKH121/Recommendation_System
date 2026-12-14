@@ -56,7 +56,7 @@ test('guest home loads catalog shelves without calling the recommendation feed',
   await expect(page.getByRole('region', { name: 'Game Nintendo Switch', exact: true }).locator('.product-card')).toHaveCount(1);
   await expect(page.locator('.product-shelf')).toHaveCount(1);
   await expect(page.locator('.product-card .product-link')).toHaveAttribute('href', '/products/REC001');
-  expect([...paths].sort()).toEqual(['/api/auth/settings', ...Object.keys(groupTitles).map(group => `/api/products?group=${group}&page_size=8`)].sort());
+  expect([...paths].sort()).toEqual(Object.keys(groupTitles).map(group => `/api/products?group=${group}&page_size=8`).sort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.store-feature')).toHaveCount(0);
 });
@@ -117,7 +117,6 @@ test('shelf arrows move one product and stop at each edge without a scrollbar', 
 
 test('signed-in home keeps catalog shelves when recommendations fail', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('gameshelf-demo-user', 'known'));
-  await page.route('**/api/auth/settings', route => route.fulfill({ json: { enabled: true } }));
   let failed = false;
   await page.route('**/api/recommendations?**', route => route.fulfill(failed
     ? { status: 503, json: { detail: 'unavailable' } }

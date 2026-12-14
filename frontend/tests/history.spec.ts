@@ -9,8 +9,6 @@ const historyItems = Array.from({ length: 11 }, (_, index) => ({
 /** Đầu vào: page; đầu ra: API hồ sơ và lịch sử phân trang để kiểm thử các luồng mua sắm. */
 async function mockHistory(page: Page) {
   await mockApi(page);
-  await page.route('**/api/auth/settings', route => route.fulfill({ json: { enabled: true } }));
-  await page.route('**/api/auth/users?**', route => route.fulfill({ json: { users: ['known', 'other'], total: 2, next_offset: null } }));
   await page.route('**/api/recommendations/history?**', route => {
     const params = new URL(route.request().url()).searchParams;
     expect(params.has('model')).toBe(false);

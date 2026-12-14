@@ -7,7 +7,6 @@ from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-PROJECT_DIR = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
@@ -21,7 +20,6 @@ class Settings(BaseSettings):
     pgpassword: SecretStr = Field(default=SecretStr(''), validation_alias=AliasChoices('PGPASSWORD', 'POSTGRES_PASSWORD'))
     db_pool_max_size: int = Field(default=10, ge=1, le=100)
     cors_origins: str = 'http://localhost:5173,http://127.0.0.1:5173'
-    recommendation_demo_enabled: bool = False
     recommendation_service_url: str = 'http://127.0.0.1:8001'
     recommendation_service_timeout: float = Field(default=5, gt=0, le=60)
 
@@ -41,7 +39,3 @@ def get_settings():
     """Đọc cấu hình một lần cho mỗi tiến trình.
     """
     return Settings()
-
-
-def recommendation_demo_enabled():
-    return get_settings().recommendation_demo_enabled

@@ -1,36 +1,27 @@
 # Kiến trúc microservices
 
-Hệ thống có hai service triển khai độc lập. React giữ nguyên API hiện có.
+[Sơ đồ triển khai và luồng tạo khuyến nghị](../README.md#kiến-trúc-hệ-thống) mô tả bản chạy với Nginx.
+React dựng trang chủ từ các yêu cầu độc lập. Chỉ hai dịch vụ FastAPI trao đổi qua HTTP nội bộ.
 
-| Service | Trách nhiệm | Dữ liệu sở hữu |
-|---|---|---|
-| `api` — `backend/` | Catalog, hồ sơ demo phía web, ghép metadata, phân trang, dựng trang chủ | PostgreSQL: products/users/reviews |
-| `recommendation` — `services/recommendation/` | Xếp hạng LightGCN, loại train, danh sách hồ sơ trong mapping | Artifact chỉ đọc |
+| Dịch vụ | Trách nhiệm | Dữ liệu truy cập |
+| --- | --- | --- |
+| `api` trong `backend/` | Cung cấp API cho React, truy vấn danh mục và đánh giá, phân trang và ghép thông tin sản phẩm. | PostgreSQL với ba bảng `products`, `users` và `reviews` |
+| `recommendation` trong `services/recommendation/` | Cung cấp hồ sơ, xếp hạng bằng một trong ba mô hình và trả lịch sử LightGCN. | Tệp mô hình và dữ liệu huấn luyện được gắn chỉ đọc |
 
-Service khuyến nghị không nhận thông tin kết nối PostgreSQL. Backend không cài
-NumPy/PyArrow và không gắn artifact. Hai bên chỉ trao đổi qua HTTP;
-không import mã nguồn của nhau. Mỗi bên có Dockerfile, dependency và test riêng.
+## Giao tiếp giữa hai dịch vụ
 
-```mermaid
-flowchart LR
-    UI[React] --> BFF[Catalog API / BFF]
-    BFF --> PG[(PostgreSQL)]
-    BFF -->|HTTP nội bộ| REC[Recommendation Service]
-    REC --> FILES[Embedding + mapping + train]
-```
+Catalog API gọi các đường dẫn dưới đây bằng HTTP GET. Trình duyệt chỉ gọi các đường dẫn `/api/`.
 
-## API nội bộ
+| Yêu cầu từ giao diện | Yêu cầu nội bộ | Dữ liệu do dịch vụ khuyến nghị trả về |
+| --- | --- | --- |
+| `/api/auth/users` | `/v1/users?offset=0` | Tối đa 50 mã hồ sơ từ ánh xạ LightGCN, tổng số và vị trí trang sau. |
+| `/api/recommendations` | `/v1/ranking?user_id=...&model=lightgcn` | Danh sách mã sản phẩm theo thứ tự của `lightgcn`, `sasrectext` hoặc `gru4rec`. |
+| `/api/recommendations/history` | `/v1/history?user_id=...` | Mã sản phẩm đã tương tác trong tập huấn luyện LightGCN. |
 
-- `GET /health`: readiness sau khi model đã nạp thành công.
-- `GET /v1/users?offset=0`: tối đa 50 ID trong mapping, `total`, `next_offset`.
-- `GET /v1/ranking?user_id=...`: `{ "parent_asins": [...] }`, thứ tự giảm dần
-  theo model và đã loại tương tác train. ID lạ trả `parent_asins: null`.
+Catalog API chọn các mã thuộc trang yêu cầu, sau đó truy vấn PostgreSQL theo `parent_asin`.
+Các hàng danh mục gọi `/api/products` và độc lập với kết quả xếp hạng.
 
-BFF lấy toàn bộ thứ tự để dựng các hàng danh mục; danh sách phân trang cắt ID
-trước khi truy vấn metadata. Mọi item mô hình có metadata, không bù item khác.
-Khách chỉ gọi catalog. Bộ chọn demo không dùng toàn bộ user mới nhập vào DB.
-
-## Chạy và cập nhật
+## Chạy và cập nhật khi phát triển
 
 ```powershell
 docker compose --env-file backend/.env up -d --build --wait
@@ -50,12 +41,8 @@ Compose cấu hình URL nội bộ qua tên service. Khi chạy Python local, ba
 `RECOMMENDATION_SERVICE_TIMEOUT` mặc định 5 giây, không tự retry.
 Thay toàn bộ artifact khi service đã dừng rồi khởi động lại để nạp bộ mới. Không sửa file artifact đang được mmap trong tiến trình chạy.
 
-## Khi một service lỗi
+## Khởi động và xử lý lỗi
 
-- Recommendation Service lỗi/timeout: BFF trả 503 cho khuyến nghị và danh sách
-  hồ sơ; catalog vẫn hoạt động, không tự tạo khuyến nghị thay thế.
-- Artifact thiếu/sai: service không sẵn sàng; backend vẫn khởi động độc lập.
-- Service khuyến nghị phục hồi: request mới từ BFF hoạt động lại, không cần restart BFF.
-
-Chưa tách tài khoản/review thành service vì chưa có nghiệp vụ API tương ứng.
-Chưa bổ sung message broker, Kubernetes, service discovery hay gateway riêng.
+- Khi triển khai bằng `compose.prod.yaml`, Nginx đợi Catalog API đọc được sản phẩm và dịch vụ khuyến nghị trả lời `/health` sau khi nạp đủ ba mô hình.
+- Nếu dịch vụ khuyến nghị mất kết nối khi website đang chạy, Catalog API trả HTTP 503 cho các yêu cầu hồ sơ, gợi ý và lịch sử. Người dùng vẫn duyệt được sản phẩm nếu PostgreSQL hoạt động.
+- Nếu mã hồ sơ không có trong mô hình, dịch vụ trả `parent_asins: null` và Catalog API trả HTTP 404. Một trang vượt quá số kết quả của hồ sơ hợp lệ trả HTTP 200 với danh sách rỗng.

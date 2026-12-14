@@ -18,9 +18,8 @@ class RecommendationApiTests(unittest.TestCase):
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 
-    def test_validation_and_demo_disabled(self):
-        with patch.dict(os.environ, {"RECOMMENDATION_DEMO_ENABLED": "false"}):
-            self.assertEqual(self.client.get('/api/recommendations?user_id=known').status_code, 403)
+    def test_recommendation_validation(self):
+        """Kiểm tra tham số sai để API trả 422 trước khi gọi mô hình."""
         for query in ('user_id=known&limit=0', 'user_id=known&limit=51', 'user_id=known&page=0', 'user_id=known&page=1000001', 'user_id=known&page=abc', 'user_id=', 'user_id=a%00b', 'user_id=a%20b'):
             self.assertEqual(self.client.get('/api/recommendations?' + query).status_code, 422)
 
@@ -33,13 +32,13 @@ class RecommendationApiTests(unittest.TestCase):
 
     def test_unknown_user_returns_404(self):
         """Đầu vào: model trả None. Đầu ra: HTTP 404 thay vì lỗi cắt danh sách."""
-        with patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), patch.object(service, 'get_ranked_products', return_value=None):
+        with patch.object(service, 'get_ranked_products', return_value=None):
             response = self.client.get('/api/recommendations?user_id=unknown')
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()['detail'], 'Recommendation user not found')
 
     def test_model_failure_returns_generic_503(self):
-        with patch.dict(os.environ, {"RECOMMENDATION_DEMO_ENABLED": "true"}), patch(
+        with patch(
             'backend.app.recommendations.router.recommend', side_effect=ModelUnavailable('private path')
         ), self.assertLogs('backend.app.recommendations.router', level='ERROR'):
             response = self.client.get('/api/recommendations?user_id=known')
@@ -92,7 +91,7 @@ class ModelSelectionTests(unittest.TestCase):
         """Đầu vào: model ở query; đầu ra: chuyển đúng model và strategy, model lạ trả 422."""
         app.dependency_overrides[get_connection] = lambda: None
         self.addCleanup(app.dependency_overrides.clear)
-        with TestClient(app) as client, patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), patch.object(service, 'get_ranked_products', return_value=['B', 'A']) as ranking, patch.object(service.repository, 'fetch_products_in_order', return_value=[]) as fetch:
+        with TestClient(app) as client, patch.object(service, 'get_ranked_products', return_value=['B', 'A']) as ranking, patch.object(service.repository, 'fetch_products_in_order', return_value=[]) as fetch:
             response = client.get('/api/recommendations?user_id=known&model=sasrectext&limit=1&page=2')
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()['strategy'], 'sasrectext')

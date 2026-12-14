@@ -6,7 +6,7 @@ import { useResource } from '../shared/useResource';
 
 /**
  * Trang đăng nhập demo bằng danh sách hồ sơ Amazon.
- * Đầu vào: context cấu hình/hồ sơ. Đầu ra: trang chọn user; lưu lựa chọn rồi chuyển về trang chủ.
+ * Đầu vào: context hồ sơ. Đầu ra: trang chọn user; lưu lựa chọn rồi chuyển về trang chủ.
  */
 export function LoginPage() {
   const profile = useDemoProfile();
@@ -24,10 +24,7 @@ export function LoginPage() {
         <h1 id="login-title">{profile.userId ? 'Đổi người dùng' : 'Đăng nhập'}</h1>
         <p className="muted">Chọn một hồ sơ để vào trang chủ và xem sản phẩm dành cho bạn.</p>
         <p className="login-demo-note">Đây là chế độ demo sử dụng hồ sơ Amazon, không cần mật khẩu.</p>
-        {profile.loading ? <p role="status">Đang tải cấu hình đăng nhập…</p>
-          : profile.error ? <div role="alert"><p>Chưa tải được cấu hình đăng nhập.</p><button onClick={profile.retry}>Thử lại</button></div>
-          : !profile.enabled ? <div className="login-unavailable"><p>Đăng nhập demo hiện chưa được bật.</p><Link className="button" to="/explore">Khám phá sản phẩm</Link></div>
-          : <UserPicker current={profile.userId} onSelect={login} />}
+        <UserPicker current={profile.userId} onSelect={login} />
       </section>
     </div>
   </div>;

@@ -9,14 +9,12 @@ import { HomeBanner } from './HomeBanner';
 import { InteractionHistoryShelf } from '../recommendations/InteractionHistoryShelf';
 
 /**
- * Chờ cấu hình hồ sơ trước khi tải trang chủ phù hợp.
+ * Hiển thị trang chủ theo hồ sơ của tab hiện tại.
  * Đầu vào: Không có props; đọc context hồ sơ demo.
  * Đầu ra: JSX banner, khuyến nghị khi có hồ sơ và các hàng danh mục luôn hiển thị.
  */
 export function HomePage() {
   const profile = useDemoProfile();
-  if (profile.loading) return <p className="status-panel" role="status">Đang tải trang chủ…</p>;
-  if (profile.error) return <div className="status-panel" role="alert"><p>Chưa tải được cấu hình trang chủ.</p><button onClick={profile.retry}>Thử lại</button></div>;
   return <div className="home-page">
     <HomeBanner />
     {profile.userId && <><HomeContent userId={profile.userId} /><InteractionHistoryShelf userId={profile.userId} /></>}

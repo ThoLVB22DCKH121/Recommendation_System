@@ -1,9 +1,9 @@
 # CHƯƠNG 4
 
-> Cập nhật: đã bỏ module home ở backend; trang chủ gọi trực tiếp `/api/recommendations?user_id=...&limit=8&page=1`. Các phần HomeComponent và chia hàng bên dưới là thiết kế cũ. Xem [luồng API hiện tại](LUONG_API.md).
+> Bản phân tích ban đầu mô tả LightGCN và cách chia hàng cũ. Khi viết báo cáo cho phiên bản ba mô hình, xem [kiến trúc hệ thống và hai sơ đồ](../README.md#kiến-trúc-hệ-thống) cùng [luồng API hiện tại](LUONG_API.md).
 # PHÂN TÍCH HỆ THỐNG
 
-> Cập nhật triển khai: LightGCN chạy trong Recommendation Service độc lập, không dùng Redis; backend giữ catalog/BFF. Các sơ đồ lớp dưới đây thể hiện trách nhiệm logic; sơ đồ triển khai hiện tại xem [MICROSERVICES.md](MICROSERVICES.md).
+> Các sơ đồ lớp dưới đây thể hiện trách nhiệm logic. Ranh giới giữa Catalog API và dịch vụ khuyến nghị được mô tả trong [MICROSERVICES.md](MICROSERVICES.md).
 
 > **Hướng tiếp cận:** Hệ thống được phân tích theo **phương pháp hướng đối tượng** (Object-Oriented Analysis) với ngôn ngữ mô hình hóa thống nhất UML. Giai đoạn phân tích tập trung làm rõ *hệ thống cần làm gì* (mô hình hóa yêu cầu), *các thành phần tương tác với nhau như thế nào* (mô hình hóa hành vi) và *những khái niệm dữ liệu cốt lõi nào tồn tại trong miền bài toán* (mô hình hóa cấu trúc), độc lập với chi tiết cài đặt cụ thể.
 
@@ -90,10 +90,10 @@ Vì hệ thống tập trung vào bài toán khám phá sản phẩm và trải 
 |---|---|
 | **Tên Use Case** | Chọn hồ sơ người dùng (UC04) |
 | **Tác nhân** | Người truy cập |
-| **Tiền điều kiện** | Chức năng hồ sơ trải nghiệm được bật trong cấu hình hệ thống. |
+| **Tiền điều kiện** | Người truy cập mở trang chọn hồ sơ demo. |
 | **Hậu điều kiện** | Mã định danh hồ sơ (`user_id`) được ghi nhận cho phiên làm việc; dữ liệu hiển thị được làm mới theo hồ sơ vừa chọn. |
 | **Luồng sự kiện chính** | 1. Người truy cập mở trình đơn chọn hồ sơ trên thanh điều hướng.<br>2. Hệ thống truy xuất danh sách mã người dùng hợp lệ từ ánh xạ của mô hình khuyến nghị (phân lô tối đa 50 mã mỗi lần tải).<br>3. Người truy cập cuộn hoặc tải thêm danh sách để chọn một `user_id`.<br>4. Hệ thống lưu `user_id` vào phiên làm việc hiện tại và tự động kích hoạt luồng tải dữ liệu cá nhân hóa (**UC05**). |
-| **Luồng thay thế / Ngoại lệ** | - **Chức năng hồ sơ bị tắt:** Hệ thống ẩn trình đơn chọn hồ sơ và từ chối các yêu cầu truy vấn danh sách hồ sơ.<br>- **Hồ sơ không thuộc mô hình:** Nếu mã hồ sơ không có trong ánh xạ mô hình, hệ thống không trộn dữ liệu phổ biến thay thế mà trả về danh sách gợi ý rỗng kèm thông báo trạng thái. |
+| **Luồng thay thế / Ngoại lệ** | Khi dịch vụ mô hình không sẵn sàng, trang đăng nhập hiển thị thông báo và nút thử lại. Hồ sơ không có trong mô hình trả về lỗi `404`. |
 
 #### Kịch bản 5: UC05 – Xem khuyến nghị sản phẩm
 
@@ -396,8 +396,8 @@ Bảng 5.1 đặc tả các lớp và module cốt lõi sau khi tinh chế kiể
 | **Mô hình ML** | `LightGCN` | `users: ndarray(U, D)`, `items: ndarray(I, D)`, `user_indices: dict[str, int]`, `parent_asins: list[str]`, `seen_items: ndarray`, `offsets: ndarray` | `__init__(directory)`: nạp và kiểm tra tính đồng bộ của bộ artifact.<br>`rank(user_id: str) -> list[str] \| None`: tính tích vô hướng, gán `-inf` cho mục thuộc tập train, sắp xếp giảm dần.<br>`seen_parent_asins(user_id: str) -> list[str]`: trả về danh sách mã sản phẩm đã tương tác trong tập train. |
 | **Ngoại lệ ML** | `ModelUnavailable` | Kế thừa `RuntimeError` | Báo hiệu bộ artifact thiếu, sai kích thước hoặc chứa giá trị không hữu hạn (`NaN`/`Inf`). |
 | **DTO Sản phẩm** | `ProductCard`, `ProductDetail`, `ProductPage` | `parent_asin: str`, `title: str`, `store: str \| None`, `average_rating: float`, `rating_number: int`, `price: Decimal \| None`, `images: list[dict]`, các trường JSON chi tiết | Trả metadata gốc từ PostgreSQL; giao diện chọn URL từ `images` để hiển thị. |
-| **DTO Khuyến nghị & Trang chủ** | `RecommendationPage`, `HomeResponse`, `Section`, `DemoSettings`, `DemoUsers` | `items: list[ProductCard]`, `sections: list[Section]`, `strategy: str \| None`, `reason: str`, `has_more: bool`, `next_offset: int \| None` | Phân biệt rõ trạng thái `guest`, `known_user`, `unknown_user` và chiến lược `lightgcn`. |
-| **Lớp Core** | `Settings`, `DBPool`, `ErrorHandler` | `database_url`, `cors_origins`, `demo_profile_enabled`, `artifacts_dir` | Quản lý cấu hình đọc từ biến môi trường, duy trì connection pool và chuyển đổi lỗi CSDL thành HTTP `503`. |
+| **DTO Khuyến nghị & Trang chủ** | `RecommendationPage`, `HomeResponse`, `Section`, `DemoUsers` | `items: list[ProductCard]`, `sections: list[Section]`, `strategy: str \| None`, `reason: str`, `has_more: bool`, `next_offset: int \| None` | Phân biệt rõ trạng thái `guest`, `known_user`, `unknown_user` và chiến lược `lightgcn`. |
+| **Lớp Core** | `Settings`, `DBPool`, `ErrorHandler` | `database_url`, `cors_origins`, `artifacts_dir` | Quản lý cấu hình đọc từ biến môi trường, duy trì connection pool và chuyển đổi lỗi CSDL thành HTTP `503`. |
 | **Nhóm Products** | `ProductsRouter`, `ProductsRepository` | Kết nối CSDL, tham số `q, category, group, page, page_size` | Truy vấn danh sách sản phẩm có lọc/tìm kiếm/phân trang, lấy danh sách `main_category` và chi tiết theo `parent_asin`. |
 | **Nhóm Recommendations** | `RecommendationsRouter`, `RecommendationsService`, `RecommendationsRepository` | Đối tượng `LightGCN` cache theo tiến trình | Nạp mô hình một lần qua khóa đồng bộ, xếp hạng sản phẩm và cắt trang theo thứ tự model rồi ghép metadata. |
 | **Nhóm Home** | `HomeRouter`, `HomeService`, `HomeRepository`, `HomeSections` | `ROW_SIZE = 8`, `GROUP_TITLES` | Thực thi truy vấn trong giao dịch chỉ đọc nhất quán (`REPEATABLE READ`), dựng hàng “Dành cho bạn” và các hàng danh mục. |
@@ -409,7 +409,6 @@ classDiagram
     class Settings {
         +str database_url
         +str cors_origins
-        +bool demo_profile_enabled
         +str artifacts_dir
         +get_settings() Settings
         +recommendation_artifacts() Path
@@ -481,10 +480,6 @@ classDiagram
         +bool has_more
     }
 
-    class DemoSettings {
-        +bool enabled
-    }
-
     class DemoUsers {
         +list~str~ users
         +int total
@@ -518,7 +513,6 @@ classDiagram
     }
 
     class AuthRouter {
-        +demo_settings() DemoSettings
         +demo_users(offset: int) DemoUsers
     }
 
@@ -565,7 +559,6 @@ classDiagram
     ProductsRepository --> DBPool
 
     RecommendationsRouter --> RecommendationsService
-    AuthRouter ..> DemoSettings
     AuthRouter ..> DemoUsers
     RecommendationsRouter ..> RecommendationPage
     RecommendationsService --> RecommendationsRepository
@@ -594,9 +587,8 @@ Toàn bộ giao tiếp giữa Frontend và Backend sử dụng giao thức HTTP/
 |---|---|---|---|
 | `GET /api/products` | `q`, `category`, `group`, `page` ($\ge 1$), `page_size` ($1..100$) | `items`, `page`, `page_size`, `total`, `total_pages` | `422` (sai tham số), `503` (lỗi DB) |
 | `GET /api/products/{parent_asin}` | `parent_asin` (path) | Đối tượng `ProductDetail` | `404` (không thấy), `503` (lỗi DB) |
-| `GET /api/auth/settings` | Không | `{ "enabled": boolean }` | — |
-| `GET /api/auth/users` | `offset` ($\ge 0$) | `users` (tối đa 50 ID), `total`, `next_offset` | `403` (tính năng tắt), `503` (lỗi model) |
-| `GET /api/recommendations` | `user_id`, `page` ($\ge 1$), `limit` ($1..50$) | `items`, `strategy`, `reason`, `has_more` | `403` (tính năng tắt), `422`, `503` |
+| `GET /api/auth/users` | `offset` ($\ge 0$) | `users` (tối đa 50 ID), `total`, `next_offset` | `422`, `503` |
+| `GET /api/recommendations` | `user_id`, `page` ($\ge 1$), `limit` ($1..50$) | `items`, `strategy`, `reason`, `has_more` | `404`, `422`, `503` |
 
 ---
 

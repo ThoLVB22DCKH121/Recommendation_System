@@ -1,10 +1,6 @@
-"""Cấu trúc cấu hình và danh sách hồ sơ đăng nhập demo."""
+"""Cấu trúc danh sách hồ sơ đăng nhập demo."""
 
 from pydantic import BaseModel
-
-
-class DemoSettings(BaseModel):
-    enabled: bool
 
 
 class DemoUsers(BaseModel):

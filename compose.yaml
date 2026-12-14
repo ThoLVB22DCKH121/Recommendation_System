@@ -7,7 +7,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-recommendation}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       RECOMMENDATION_SERVICE_URL: http://recommendation:8001
-      RECOMMENDATION_DEMO_ENABLED: ${RECOMMENDATION_DEMO_ENABLED:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     ports:
       - "127.0.0.1:8000:8000"

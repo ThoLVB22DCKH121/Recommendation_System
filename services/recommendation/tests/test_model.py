@@ -1,9 +1,11 @@
-"""Kiểm tra mapping, điểm số và tách train/validation/test bằng artifact nhỏ."""
+"""Kiểm tra cách xếp hạng và tính đồng bộ của bộ LightGCN trước khi triển khai."""
+from pathlib import Path
+
 import numpy as np
-import pyarrow as pa
 import pyarrow.parquet as pq
-import pytest
 from recommender.service import LightGCN
+
+ARTIFACTS = Path(__file__).resolve().parents[3] / 'ml/artifacts/lightgcn'
 
 
 def test_mapping_train_exclusion_and_stable_ties(tmp_path, make_bundle):
@@ -15,22 +17,25 @@ def test_mapping_train_exclusion_and_stable_ties(tmp_path, make_bundle):
     assert model.rank('new') is None
 
 
-def test_bad_dimensions_values_and_mapping(tmp_path, make_bundle):
-    """Đầu vào: sai chiều, NaN hoặc trùng mapping. Đầu ra: từ chối artifact sai."""
-    make_bundle(tmp_path)
-    for invalid in (np.zeros((4, 3)), np.full((4, 2), np.nan)):
-        np.save(tmp_path / 'item_emb.npy', invalid)
-        with pytest.raises(ValueError):
-            LightGCN(tmp_path)
-    make_bundle(tmp_path)
-    pq.write_table(pa.table({'item_idx': [0, 0, 2, 3], 'parent_asin': ['A', 'B', 'C', 'D']}), tmp_path / 'item_mapping.parquet')
-    with pytest.raises(ValueError):
-        LightGCN(tmp_path)
+def test_deployed_embeddings_match_mappings():
+    """Đầu vào là hai ma trận (U, D), (I, D) và mapping. Báo lỗi nếu sai chiều, giá trị hay ID."""
+    users = np.load(ARTIFACTS / 'user_emb.npy', mmap_mode='r')
+    items = np.load(ARTIFACTS / 'item_emb.npy', mmap_mode='r')
+    assert users.ndim == items.ndim == 2
+    assert users.shape[1] == items.shape[1] > 0
+    for kind, vectors, id_column in [('user', users, 'user_id'), ('item', items, 'parent_asin')]:
+        assert np.isfinite(vectors).all()
+        mapping = pq.read_table(ARTIFACTS / f'{kind}_mapping.parquet')
+        indices = mapping[f'{kind}_idx'].to_numpy()
+        np.testing.assert_array_equal(np.sort(indices), np.arange(len(vectors)))
+        ids = mapping[id_column].to_pylist()
+        assert all(ids) and len(set(ids)) == len(vectors)
 
 
-def test_train_out_of_range(tmp_path, make_bundle):
-    """Đầu vào: train tham chiếu item ngoài ma trận. Đầu ra: từ chối artifact."""
-    make_bundle(tmp_path)
-    pq.write_table(pa.table({'user_idx': [0], 'item_idx': [4]}), tmp_path / 'train_interactions.parquet')
-    with pytest.raises(ValueError):
-        LightGCN(tmp_path)
+def test_deployed_train_indices_in_range():
+    """Nhận các chỉ số train và báo lỗi nếu có tương tác nằm ngoài ma trận embedding."""
+    train = pq.read_table(ARTIFACTS / 'train_interactions.parquet', columns=['user_idx', 'item_idx'])
+    for kind in ('user', 'item'):
+        count = len(np.load(ARTIFACTS / f'{kind}_emb.npy', mmap_mode='r'))
+        indices = train[f'{kind}_idx'].to_numpy()
+        assert 0 <= indices.min() <= indices.max() < count

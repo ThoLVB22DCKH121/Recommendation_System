@@ -8,12 +8,10 @@ import type { ProductPage } from '../products/types';
 
 /**
  * Chỉ tải lịch sử sau khi có hồ sơ demo.
- * Đầu vào: context hồ sơ; đầu ra: trang lịch sử hoặc trạng thái tải, lỗi, lời mời đăng nhập.
+ * Đầu vào: context hồ sơ; đầu ra: trang lịch sử hoặc lời mời đăng nhập.
  */
 export function InteractionHistoryPage() {
   const profile = useDemoProfile();
-  if (profile.loading) return <p className="status-panel" role="status">Đang tải hồ sơ…</p>;
-  if (profile.error) return <div className="status-panel" role="alert"><p>Chưa tải được hồ sơ.</p><button onClick={profile.retry}>Thử lại</button></div>;
   if (!profile.userId) return <div className="status-panel"><h1>Lịch sử tương tác</h1><p>Đăng nhập bằng hồ sơ demo để xem sản phẩm đã tương tác.</p><Link className="button" to="/login">Đăng nhập</Link></div>;
   return <InteractionHistoryList userId={profile.userId} />;
 }

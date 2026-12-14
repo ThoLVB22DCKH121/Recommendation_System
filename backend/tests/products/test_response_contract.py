@@ -18,7 +18,6 @@ def test_raw_images_work_for_catalog_detail_and_recommendations(images):
     with TestClient(app) as client, \
          patch('backend.app.products.repository.list_products', return_value=([row], 1)), \
          patch('backend.app.products.repository.get_product', return_value=row), \
-         patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), \
          patch('backend.app.recommendations.service.get_ranked_products', return_value=['A']), \
          patch('backend.app.recommendations.repository.fetch_products_in_order', return_value=[row]):
         for path in ['/api/products', '/api/products/A', '/api/recommendations?user_id=known']:
@@ -35,7 +34,6 @@ def test_known_user_with_no_results_is_successful():
     """Đầu vào: hồ sơ hợp lệ có ranking rỗng. Đầu ra: 200, không nhầm với ID không tồn tại."""
     app.dependency_overrides[get_connection] = lambda: None
     with TestClient(app) as client, \
-         patch('backend.app.recommendations.router.recommendation_demo_enabled', return_value=True), \
          patch('backend.app.recommendations.service.get_ranked_products', return_value=[]), \
          patch('backend.app.recommendations.repository.fetch_products_in_order', return_value=[]):
         response = client.get('/api/recommendations?user_id=known')

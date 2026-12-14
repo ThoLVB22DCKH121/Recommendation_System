@@ -5,11 +5,8 @@ test.beforeEach(async ({ page }) => { await mockApi(page); });
 
 test('personalized list paginates, preserves the return page and resets after changing user', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('gameshelf-demo-user', 'known'));
-  await page.route('**/api/{recommendations,auth}**', route => {
+  await page.route('**/api/recommendations?**', route => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/history')) return route.fallback();
-    if (url.pathname.endsWith('/auth/settings')) return route.fulfill({ json: { enabled: true } });
-    if (url.pathname.endsWith('/auth/users')) return route.fulfill({ json: { users: ['known', 'other'], total: 2, next_offset: null } });
     const second = url.searchParams.get('page') === '2';
     return route.fulfill({ json: { items: second ? [product] : [{ ...product, parent_asin: 'FIRST', title: 'First page recommendation' }], strategy: 'lightgcn', reason: 'known_user', has_more: !second } });
   });
@@ -40,7 +37,6 @@ test('personalized list paginates, preserves the return page and resets after ch
 for (const [model, label] of [['sasrectext', 'SASRecText'], ['gru4rec', 'GRU4Rec-style']]) {
   test(`${label} home model switch preserves profile, catalog, pagination and selection after returning`, async ({ page }) => {
     await page.addInitScript(() => sessionStorage.setItem('gameshelf-demo-user', 'known'));
-    await page.route('**/api/auth/settings', route => route.fulfill({ json: { enabled: true } }));
     let failSelected = false;
     await page.route('**/api/recommendations?**', async route => {
       const params = new URL(route.request().url()).searchParams;
@@ -91,7 +87,6 @@ test('guest cannot select a recommendation model or call ranking', async ({ page
 
 test('rapid model switching cannot replace the current model with a late response', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('gameshelf-demo-user', 'known'));
-  await page.route('**/api/auth/settings', route => route.fulfill({ json: { enabled: true } }));
   let release: () => void = () => {};
   const delayed = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/recommendations?**', async route => {

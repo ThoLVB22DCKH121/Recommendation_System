@@ -54,8 +54,6 @@ test('cart quantity, checkout, confirmation and order history persist', async ({
 });
 
 test('shopping data stays with each demo profile', async ({ page }) => {
-  await page.route('**/api/auth/settings', route => route.fulfill({ json: { enabled: true } }));
-  await page.route('**/api/auth/users?**', route => route.fulfill({ json: { users: ['known', 'other'], total: 2, next_offset: null } }));
   await page.goto('/login');
   await page.getByRole('button', { name: 'known', exact: true }).click();
   await page.goto('/explore');

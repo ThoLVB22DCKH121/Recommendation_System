@@ -1,0 +1,58 @@
+# Dùng cùng compose.yaml để giữ nguyên cấu hình kết nối và volume PostgreSQL.
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      api:
+        condition: service_healthy
+      recommendation:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/index.html"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    ports: !reset []
+    environment:
+      CORS_ORIGINS: ""
+    # Nginx ghi log theo đường dẫn, bỏ query có user_id ở cả hai service.
+    command: ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    healthcheck:
+      # Kiểm tra cả PostgreSQL và dữ liệu catalog trước khi phục vụ giao diện.
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json, urllib.request
+          with urllib.request.urlopen('http://127.0.0.1:8000/api/products?page_size=1', timeout=4) as response:
+              raise SystemExit(0 if json.load(response)['items'] else 1)
+      timeout: 5s
+
+  recommendation:
+    ports: !reset []
+    command: ["uvicorn", "recommender.main:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+    # Chỉ gắn các tệp suy luận. Không đưa validation/test vào container.
+    volumes: !override
+      - ./ml/artifacts/lightgcn/user_emb.npy:/artifacts/lightgcn/user_emb.npy:ro
+      - ./ml/artifacts/lightgcn/item_emb.npy:/artifacts/lightgcn/item_emb.npy:ro
+      - ./ml/artifacts/lightgcn/user_mapping.parquet:/artifacts/lightgcn/user_mapping.parquet:ro
+      - ./ml/artifacts/lightgcn/item_mapping.parquet:/artifacts/lightgcn/item_mapping.parquet:ro
+      - ./ml/artifacts/lightgcn/train_interactions.parquet:/artifacts/lightgcn/train_interactions.parquet:ro
+      - ./ml/artifacts/sasrectext/best.pt:/artifacts/sasrectext/best.pt:ro
+      - ./ml/artifacts/sasrectext/histories.json:/artifacts/sasrectext/histories.json:ro
+      - ./ml/artifacts/gru4rec-style/best_model.pt:/artifacts/gru4rec-style/best_model.pt:ro
+      - ./ml/artifacts/gru4rec-style/item_mapping.json:/artifacts/gru4rec-style/item_mapping.json:ro
+      - ./ml/artifacts/gru4rec-style/data_config.json:/artifacts/gru4rec-style/data_config.json:ro
+      - ./ml/artifacts/gru4rec-style/train.parquet:/artifacts/gru4rec-style/train.parquet:ro
+
+  db:
+    ports: !reset []

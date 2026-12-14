@@ -26,7 +26,7 @@ Backend và frontend giữ nguyên item và thứ tự service mô hình trả v
 
 BFF gọi `GET /v1/history?user_id=...`, nhận `parent_asin` từ dữ liệu train đã nạp trong service, cắt trang và ghép metadata PostgreSQL. Mapping dùng `user_idx → user_id`, `item_idx → parent_asin`; giữ thứ tự dòng của từng user trong train, không tính điểm, đọc lại file hoặc lấy validation/test. File train không có timestamp nên không thể hiện ngày mua hay thứ tự mới nhất. Giá là giá catalog.
 
-Trang chủ đã đăng nhập hiển thị hàng Lịch sử tương tác ngay dưới Dành cho bạn, 5 thẻ trong khung desktop và mũi tên dịch từng sản phẩm. Bấm Xem tất cả hoặc liên kết trong tài khoản mở `/history`, 10 sản phẩm/trang; quay về từ chi tiết giữ nguyên trang. Đổi mô hình đề xuất không tải lại lịch sử; đổi hồ sơ lấy lịch sử của người mới. Khách chưa chọn hồ sơ không gọi API lịch sử. Demo tắt trả `403`, hồ sơ lạ trả `404`, lỗi service trả `503`, lịch sử rỗng hoặc hết trang trả `200` với `items: []`.
+Trang chủ đã đăng nhập hiển thị hàng Lịch sử tương tác ngay dưới Dành cho bạn, 5 thẻ trong khung desktop và mũi tên dịch từng sản phẩm. Bấm Xem tất cả hoặc liên kết trong tài khoản mở `/history`, 10 sản phẩm/trang; quay về từ chi tiết giữ nguyên trang. Đổi mô hình đề xuất không tải lại lịch sử; đổi hồ sơ lấy lịch sử của người mới. Khách chưa chọn hồ sơ không gọi API lịch sử. Hồ sơ lạ trả `404`, lỗi service trả `503`, lịch sử rỗng hoặc hết trang trả `200` với `items: []`.
 
 ## Home — trình bày trang chủ
 
@@ -39,18 +39,19 @@ flowchart TD
     UI[Trang chủ] --> P[GET /api/products theo nhóm catalog]
     UI --> Q{Có hồ sơ?}
     Q -->|Có| L[GET /api/recommendations]
-    L --> R[recommend: phân trang]
-    R --> M[Service mô hình]
-    M --> IDs[Danh sách parent_asin theo model]
-    IDs --> Page[Cắt trang và ghép metadata]
-    Page --> DB[(PostgreSQL)]
+    P --> DB[(PostgreSQL)]
+    Q -->|Có| H[GET /api/recommendations/history]
+    L --> M["/v1/ranking · Mô hình đã chọn"]
+    H --> T["/v1/history · Tập huấn luyện LightGCN"]
+    M --> Page[Chọn các parent_asin thuộc trang cần hiển thị]
+    T --> Page
+    Page -->|Ghép thông tin theo thứ tự| DB
 ```
 
 ## Auth — hồ sơ demo
 
-- `GET /api/auth/settings`: bật/tắt chế độ demo.
 - `GET /api/auth/users?offset=...`: danh sách user thuộc mapping mô hình.
-- Trang `/login` lưu user được chọn vào sessionStorage rồi về trang chủ.
+- Trang `/login` tải danh sách hồ sơ khi mở. Sau khi chọn, giao diện lưu `user_id` trong `sessionStorage` và chuyển về trang chủ.
 - Đăng xuất xóa user khỏi sessionStorage rồi về `/login`; chưa có mật khẩu/JWT.
 
 ## Service mô hình nội bộ

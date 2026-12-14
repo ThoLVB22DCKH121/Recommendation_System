@@ -1,19 +1,15 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { useResource } from '../shared/useResource';
 
 const ProfileContext = createContext<{
   userId: string; selectUser: (value: string) => void;
-  enabled: boolean; loading: boolean; error?: Error; retry: () => void;
 } | null>(null);
 
 /**
- * Chia sẻ hồ sơ demo và trạng thái cấu hình cho cây React.
+ * Chia sẻ hồ sơ demo trong tab hiện tại.
  * Đầu vào: children: các phần tử con; đọc user_id từ sessionStorage.
- * Đầu ra: JSX Provider chứa userId, selectUser, enabled, loading, error, retry.
+ * Đầu ra: JSX Provider chứa userId và selectUser.
  */
 export function DemoProfileProvider({ children }: { children: ReactNode }) {
-  const settings = useResource<{ enabled: boolean }>('/api/auth/settings');
-  // Lưu lựa chọn trong tab hiện tại; server vẫn quyết định chế độ demo có được bật.
   const [userId, setUserId] = useState(() => {
     try { return sessionStorage.getItem('gameshelf-demo-user') || ''; } catch { return ''; }
   });
@@ -29,9 +25,7 @@ export function DemoProfileProvider({ children }: { children: ReactNode }) {
       else sessionStorage.removeItem('gameshelf-demo-user');
     } catch { /* Vẫn đổi hồ sơ bằng state khi trình duyệt chặn sessionStorage. */ }
   }
-  return <ProfileContext.Provider value={{ userId: settings.data?.enabled ? userId : '', selectUser,
-    enabled: settings.data?.enabled ?? false, loading: !settings.data && !settings.error,
-    error: settings.error, retry: settings.retry }}>{children}</ProfileContext.Provider>;
+  return <ProfileContext.Provider value={{ userId, selectUser }}>{children}</ProfileContext.Provider>;
 }
 
 /**

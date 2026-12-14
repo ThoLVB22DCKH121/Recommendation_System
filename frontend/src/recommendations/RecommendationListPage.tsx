@@ -8,12 +8,10 @@ import { ProductCard } from '../products/ProductCard';
 /**
  * Kiểm tra hồ sơ trước khi hiển thị danh sách cá nhân hóa.
  * Đầu vào: Không có props; đọc context hồ sơ.
- * Đầu ra: JSX trạng thái tải/lỗi, lời mời chọn hồ sơ hoặc RecommendationList.
+ * Đầu ra: Danh sách khuyến nghị hoặc lời mời chọn hồ sơ.
  */
 export function RecommendationListPage() {
   const profile = useDemoProfile();
-  if (profile.loading) return <p className="status-panel" role="status">Đang tải hồ sơ…</p>;
-  if (profile.error) return <div className="status-panel" role="alert"><p>Chưa tải được hồ sơ.</p><button onClick={profile.retry}>Thử lại</button></div>;
   if (!profile.userId) return <div className="status-panel"><h1>Dành cho bạn</h1><p>Đăng nhập bằng hồ sơ demo để xem khuyến nghị cá nhân hóa.</p><Link className="button" to="/login">Đăng nhập</Link></div>;
   return <RecommendationList userId={profile.userId} />;
 }

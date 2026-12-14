@@ -1,10 +1,6 @@
 # Phân tích và thiết kế hệ thống khuyến nghị sản phẩm
 
-> Cập nhật: đã bỏ module home ở backend; trang chủ gọi trực tiếp `/api/recommendations?user_id=...&limit=8&page=1`. Các phần HomeComponent và chia hàng bên dưới là thiết kế cũ. Xem [luồng API hiện tại](LUONG_API.md).
-
-> Kiến trúc triển khai đã tách Catalog API/BFF và Recommendation Service. Xem [MICROSERVICES.md](MICROSERVICES.md) để biết ranh giới service, cấu hình và cách chạy hiện tại.
-
-> Đối chiếu kiến trúc triển khai ngày 04/12/2026. Tài liệu mô tả hệ thống đang có; các yêu cầu chưa thực hiện được ghi riêng tại mục 9.
+> Bản thiết kế ban đầu ngày 04/12/2026 mô tả LightGCN và cách tạo trang chủ cũ. Phiên bản hiện tại chạy ba mô hình và dựng các hàng danh mục tại React. Khi trích dẫn báo cáo, xem [kiến trúc hệ thống](../README.md#kiến-trúc-hệ-thống), [ranh giới dịch vụ](MICROSERVICES.md) và [luồng API](LUONG_API.md).
 
 ## 1. Mục tiêu và phạm vi
 
@@ -137,7 +133,7 @@ flowchart LR
 
 ### 5.1. Khách duyệt sản phẩm
 
-1. Frontend đọc cấu hình demo.
+1. Frontend đọc hồ sơ đã chọn trong `sessionStorage`.
 2. Chưa có hồ sơ: `CatalogHome` gọi `GET /api/products?group=...&page_size=8` cho từng nhóm.
 3. Backend lọc nhóm, lấy tổng số và trang sản phẩm từ PostgreSQL.
 4. Frontend hiển thị các hàng có dữ liệu; mỗi hàng xử lý lỗi và thử lại độc lập.
@@ -188,7 +184,7 @@ Server chỉ thực hiện suy luận từ embedding đã huấn luyện, không
 - “Xem thêm gợi ý” mở `/recommendations`, gọi API với `limit=24`.
 - API ghép metadata trước, sau đó áp dụng offset/limit theo thứ tự model; đọc thêm một item để tính `has_more`.
 - Chi tiết dùng `parent_asin`; navigation state lưu đường dẫn quay lại.
-- Đổi hồ sơ trên trang khuyến nghị đưa về trang đầu. Giao diện chỉ cho chọn/đổi hồ sơ, không có nút đăng xuất.
+- Đăng xuất xóa hồ sơ trong tab và mở lại trang chọn hồ sơ.
 - **Ngoại lệ hiện tại:** “Xem tất cả” ở hàng danh mục cá nhân vẫn mở `/explore?group=...`; xem mục 9.
 
 ## 6. Thiết kế API
@@ -201,15 +197,15 @@ Tất cả endpoint dưới đây dùng GET; hợp đồng đầy đủ có tạ
 |---|---|---|
 | `/api/products` | `q, category, group, page, page_size` | `items, page, page_size, total, total_pages` |
 | `/api/products/{parent_asin}` | Khóa sản phẩm | Thông tin chi tiết |
-| `/api/auth/settings` | Không | `enabled` |
 | `/api/auth/users` | `offset` | `users, total, next_offset` |
-| `/api/recommendations` | `user_id, page, limit` | `items, strategy, reason, has_more` |
+| `/api/recommendations` | `user_id, model, page, limit` | `items, strategy, reason, has_more` |
+| `/api/recommendations/history` | `user_id, page, limit` | `items, page, page_size, total, total_pages` |
 
 Catalog cho phép `page_size` từ 1–100; khuyến nghị cho phép `limit` từ 1–50. Giao diện dùng 8 item/hàng và 24 item/trang.
 
-`reason` phân biệt `guest`, `known_user`, `unknown_user`. Khách hoặc ID lạ nhận danh sách khuyến nghị rỗng; `strategy=null`. Hồ sơ hợp lệ dùng `strategy=lightgcn`.
+Khách chưa chọn hồ sơ chỉ tải catalog. Khi có hồ sơ, `strategy` cho biết mô hình được chọn. Lịch sử luôn lấy từ tập train LightGCN.
 
-Mã lỗi chính: 404 khi sản phẩm không tồn tại; 422 khi tham số sai; 403 khi gọi chức năng hồ sơ bị tắt; 503 khi DB hoặc model không sẵn sàng. Chi tiết lỗi nội bộ được ghi log thay vì trả cho trình duyệt.
+API trả 404 khi sản phẩm hoặc hồ sơ không tồn tại, 422 khi tham số sai và 503 khi cơ sở dữ liệu hoặc mô hình không sẵn sàng.
 
 ## 7. Lưu trữ, hiệu năng và triển khai
 

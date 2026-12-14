@@ -4,11 +4,9 @@ import { mockApi, popularItems } from './fixtures';
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
 test('recommendations load automatically and demo identity persists across reloads', async ({ page }) => {
-  await page.route('**/api/{recommendations,auth}**', route => {
+  await page.route('**/api/auth/users?**', route => route.fulfill({ json: { users: ['known', 'new'], total: 2, next_offset: null } }));
+  await page.route('**/api/recommendations?**', route => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/history')) return route.fallback();
-    if (url.pathname.endsWith('/auth/settings')) return route.fulfill({ json: { enabled: true } });
-    if (url.pathname.endsWith('/auth/users')) return route.fulfill({ json: { users: ['known', 'new'], total: 2, next_offset: null } });
     const user = url.searchParams.get('user_id');
     return route.fulfill({ json: { items: user === 'known' ? popularItems : [], has_more: false, strategy: user === 'known' ? 'lightgcn' : null, reason: user === 'known' ? 'known_user' : user ? 'unknown_user' : 'guest' } });
   });
@@ -41,23 +39,29 @@ test('recommendations load automatically and demo identity persists across reloa
   await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toHaveCount(0);
 });
 
-test('login page fits mobile and shows disabled demo without fetching profiles', async ({ page }) => {
+test('mobile login fetches profiles only on demand and recovers from a service error', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  let requestedUsers = false;
-  page.on('request', request => { if (request.url().includes('/auth/users')) requestedUsers = true; });
+  const paths = new Set<string>();
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/api/auth/')) paths.add(path);
+  });
+  let unavailable = true;
+  await page.route('**/api/auth/users?**', route => unavailable
+    ? route.fulfill({ status: 503, json: { detail: 'unavailable' } }) : route.fallback());
   await page.goto('/explore');
+  await expect(page.locator('.product-card')).toHaveCount(1);
+  expect([...paths]).toEqual([]);
   await page.getByRole('link', { name: 'Tài khoản', exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible();
-  await expect(page.getByText('Đăng nhập demo hiện chưa được bật.')).toBeVisible();
-  expect(requestedUsers).toBe(false);
+  await expect(page.getByRole('alert')).toContainText('Chưa tải được danh sách người dùng.');
+  unavailable = false;
+  await page.getByRole('button', { name: 'Thử lại danh sách' }).click();
+  await expect(page.getByRole('button', { name: 'known', exact: true })).toBeVisible();
+  expect([...paths]).toEqual(['/api/auth/users']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('link', { name: 'Khám phá sản phẩm' }).click();
-  await expect(page).toHaveURL(/\/explore$/);
 });
 
 test('user picker scrolls inside a bounded list and supports pages without search', async ({ page }) => {
-  await page.route('**/api/auth/settings', route => route.fulfill({ json: { enabled: true } }));
   await page.route('**/api/auth/users?**', route => {
     const params = new URL(route.request().url()).searchParams;
     const offset = Number(params.get('offset'));

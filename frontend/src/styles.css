@@ -228,7 +228,6 @@ button, .button, .primary-nav a { transition: background-color 160ms ease, color
 .login-panel .user-options { max-height: 240px; }
 .login-panel .user-options button { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; }
 .login-panel .user-options button span { min-width: 0; overflow-wrap: anywhere; }
-.login-unavailable { display: grid; justify-items: start; gap: 16px; }
 @media (max-width: 700px) {
   .login-page { margin-top: 20px; }
   .login-layout { border-radius: 16px; }

@@ -1,89 +1,141 @@
 # Hệ thống khuyến nghị sản phẩm
 
-Website demo khám phá game và phụ kiện từ dữ liệu Amazon, sử dụng **LightGCN, SASRecText và GRU4Rec-style**
-để gợi ý sản phẩm cho từng người dùng.
+Website giúp người dùng khám phá trò chơi và phụ kiện trong bộ dữ liệu Amazon Video Games.
+Với cùng một hồ sơ, người dùng có thể so sánh gợi ý của **LightGCN, SASRecText và GRU4Rec-style**
+với các sản phẩm đã tương tác trong tập huấn luyện.
 
-## Chức năng chính
+## Kiến trúc hệ thống
 
-- Tìm kiếm sản phẩm, lọc danh mục và xem chi tiết.
-- Tự hiển thị khuyến nghị khi vào trang chủ; user đã đăng nhập có nút đổi LightGCN/SASRecText/GRU4Rec-style.
-- “Xem thêm gợi ý” mở trang Dành cho bạn, mỗi trang 24 sản phẩm; xem chi tiết rồi quay lại vẫn giữ trang đang xem.
-- Hàng “Lịch sử tương tác” nằm ngay dưới Dành cho bạn, lấy từ tập train LightGCN và giữ nguyên khi đổi mô hình. “Xem tất cả” mở `/history`, 10 sản phẩm/trang, 5 thẻ/hàng desktop; cũng truy cập được từ trang tài khoản.
-- Chọn người dùng qua biểu tượng tài khoản ở góc phải; danh sách có cuộn và phân trang.
-- Đăng nhập và đổi hồ sơ demo tại trang `/login`.
-- Giao diện sáng với tông xanh–đồng, hỗ trợ điện thoại.
-- Thẻ ảnh ngang bo góc: 5 thẻ/hàng desktop, 2 trên tablet, 1 trên điện thoại. Rê chuột tự chuyển ảnh mỗi 1,5 giây; rời chuột về ảnh đầu. Cảm ứng và chế độ giảm chuyển động không tự chạy.
+Hệ thống tách phần phục vụ website và phần suy luận thành **hai dịch vụ FastAPI** giao tiếp qua HTTP.
+Catalog API đảm nhiệm vai trò *Backend for Frontend* (BFF), tức là tổng hợp dữ liệu theo nhu cầu của giao diện.
+Recommendation Service chịu trách nhiệm tính điểm và xếp hạng sản phẩm.
+Cách phân chia này cho phép thay đổi mô hình mà vẫn giữ nguyên API và cách hiển thị sản phẩm.
 
-Trang chủ khách hiển thị các hàng danh mục từ catalog. Trang chủ đã đăng nhập giữ các hàng danh mục và thêm hàng Dành cho bạn, giữ nguyên thứ tự model; không chia khuyến nghị theo danh mục.
-Bấm Đăng nhập ở góc trang → chọn user trong danh sách có cuộn → tự động về trang chủ để xem hàng Dành cho bạn. Muốn đổi user, đăng xuất rồi chọn hồ sơ khác trên trang đăng nhập. Nút Đăng xuất xóa hồ sơ đã chọn và đưa về `/login`.
-Chưa chọn hồ sơ: gọi API `/api/products` theo từng danh mục để duyệt sản phẩm.
-Đã chọn hồ sơ: gọi API khuyến nghị theo model; có thể đổi sang hồ sơ khác.
-Tạm thời chưa khuyến nghị cho hồ sơ ngoài mô hình.
-Recommendations chỉ phân trang và ghép metadata theo parent_asin, không lọc theo danh mục/rating, không loại trùng hay xếp hạng lại kết quả service mô hình.
-Model, metadata và API liên kết sản phẩm bằng `parent_asin`, không dùng `asin` của biến thể.
-Mọi item của ba model có metadata. LightGCN loại tương tác train; SASRecText giữ chính sách checkpoint (`exclude_history=False`); GRU4Rec-style cũng giữ item đã tương tác. Phân trang trực tiếp theo thứ tự model đã chọn.
-“Xem tất cả” mở danh mục để duyệt sản phẩm.
+### Sơ đồ triển khai
 
-Trang chủ gọi `/api/recommendations?user_id=...&model=lightgcn&limit=8&page=1` để hiển thị Dành cho bạn. Xem thêm dùng cùng API và giữ nguyên thứ tự.
-
-## Luồng sử dụng
+Docker Compose chạy bốn container trên cùng một máy. Trình duyệt tải ứng dụng React từ Nginx
+và gửi yêu cầu đến cùng địa chỉ qua đường dẫn `/api/`. Trong cấu hình production, chỉ Nginx
+mở cổng `127.0.0.1:8080` trên máy chủ. Khi chia sẻ demo, Cloudflare Tunnel có thể chuyển tiếp
+lưu lượng từ một địa chỉ HTTPS công khai đến cổng này.
 
 ```mermaid
-flowchart TD
-    A["Vào trang chủ"] --> B{"Đã chọn người dùng?"}
-    A --> C["Xem danh sách sản phẩm theo danh mục"]
-    B -->|Rồi| D["Chọn LightGCN, SASRecText hoặc GRU4Rec-style"]
-    C --> E["Chọn sản phẩm để xem chi tiết"]
-    D --> E
-    F["Đổi người dùng"] --> D
+flowchart TB
+    UI["Trình duyệt · React và TypeScript"]
+    subgraph Docker["Docker Compose"]
+        WEB["Nginx · 8080"]
+        API["Catalog API · 8000"]
+        REC["Dịch vụ khuyến nghị · 8001"]
+        DB[("PostgreSQL · 5432")]
+        WEB -->|Chuyển tiếp /api/| API
+        API -->|Truy vấn SQL| DB
+        API -->|HTTP nội bộ| REC
+    end
+    UI -->|Tải giao diện và gọi API| WEB
+    FILES["Tệp mô hình trong ml/artifacts"] -->|Gắn chỉ đọc| REC
 ```
 
-Khách mới duyệt danh sách sản phẩm qua API catalog. Khi chọn người dùng, hệ thống lấy
-các sản phẩm phù hợp từ mô hình đã chọn, giữ chính sách lịch sử của từng mô hình. Đăng nhập demo chỉ chọn hồ sơ từ dữ liệu Amazon và lưu trong tab hiện tại; không xác thực bằng mật khẩu.
+*Hình 1. Các thành phần của hệ thống khi triển khai bằng Docker Compose.* [Tải ảnh PNG](docs/images/kien-truc-he-thong.png)
 
-## Công nghệ và thư mục
-
-| Thành phần | Công nghệ | Thư mục |
+| Thành phần | Trách nhiệm | Mã nguồn |
 | --- | --- | --- |
-| Giao diện | React, TypeScript, Vite, Tailwind CSS | `frontend/` |
-| Catalog API / BFF | FastAPI, HTTPX | `backend/app/` |
-| Recommendation Service | FastAPI, NumPy, PyTorch CPU | `services/recommendation/` |
-| Dữ liệu sản phẩm | PostgreSQL | Cấu hình trong `compose.yaml` |
-| Mô hình khuyến nghị | LightGCN, SASRecText + BLaIR, GRU4Rec-style | `ml/artifacts/` |
+| Giao diện và Nginx | Hiển thị danh mục, hồ sơ, gợi ý và lịch sử. Nginx phục vụ bản build React và chuyển tiếp yêu cầu API. | [frontend](frontend/) |
+| Catalog API | Kiểm tra tham số, truy vấn sản phẩm và đánh giá, phân trang và ghép thông tin sản phẩm theo thứ tự mô hình. | [backend/app](backend/app/) |
+| Dịch vụ khuyến nghị | Nạp ba mô hình, cung cấp hồ sơ, tính thứ hạng và trả lịch sử tương tác. Dịch vụ chỉ trao đổi mã định danh với Catalog API. | [recommender](services/recommendation/recommender/) |
+| PostgreSQL | Lưu sản phẩm trong `products`, người đánh giá trong `users` và các đánh giá trong `reviews`. | [schema.sql](backend/schema.sql) |
 
-Frontend chia theo chức năng trong `frontend/src/`:
+### Luồng tạo khuyến nghị
 
-- `session/`: đăng nhập demo, lưu hồ sơ và nút đổi user/đăng xuất.
-- `home/`: trang chủ, banner và các hàng sản phẩm.
-- `products/`: danh mục, chi tiết, thẻ sản phẩm và kiểu dữ liệu sản phẩm.
-- `recommendations/`: trang danh sách khuyến nghị và kiểu dữ liệu trả về.
-- `shared/`: hàm gọi API và hook tải dữ liệu dùng chung.
-
-`frontend/tests/` chia test theo catalog, detail, home, recommendations, session và shell; `fixtures.ts` chứa dữ liệu và API giả lập dùng chung.
-
-`backend/app/auth/` phục vụ cấu hình đăng nhập demo (`GET /api/auth/settings`) và danh sách hồ sơ (`GET /api/auth/users`). Việc chọn user/đăng xuất vẫn dùng sessionStorage; chưa có xác thực mật khẩu hoặc JWT.
-
-Hai service triển khai độc lập và gọi nhau qua HTTP. Backend giữ PostgreSQL,
-API cho frontend và việc ghép metadata; Recommendation Service giữ model,
-và mapping. Frontend vẫn chỉ gọi backend trên cổng 8000.
+Khách truy cập có thể tìm kiếm, lọc danh mục và đọc đánh giá. Trang chủ gọi `GET /api/products`
+riêng cho từng nhóm sản phẩm. Khi người dùng chọn hồ sơ ở `/login`, React lưu `user_id` trong
+`sessionStorage` và tự tải thêm hai hàng **Dành cho bạn** và **Lịch sử tương tác**.
 
 ```mermaid
-flowchart LR
-    UI[React] --> API[Catalog API / BFF :8000]
-    API --> DB[(PostgreSQL)]
-    API -->|HTTP| REC[Recommendation Service :8001]
-    REC --> A[Embedding + mapping + train]
+sequenceDiagram
+    participant UI as React
+    participant API as Catalog API
+    participant REC as Dịch vụ khuyến nghị
+    participant DB as PostgreSQL
+    UI->>API: GET /api/recommendations
+    API->>REC: GET /v1/ranking
+    REC->>REC: Tính điểm và xếp hạng ứng viên
+    REC-->>API: Các parent_asin đã xếp hạng
+    API->>API: Chọn mã theo trang
+    API->>DB: Truy vấn theo parent_asin và vị trí
+    DB-->>API: Tên, ảnh, giá và điểm đánh giá
+    API-->>UI: items, strategy, reason, has_more
 ```
 
-## Chạy trên máy
+*Hình 2. Trình tự xử lý một yêu cầu khuyến nghị. Sơ đồ lược bỏ bước chuyển tiếp của Nginx.* [Tải ảnh PNG](docs/images/luong-khuyen-nghi.png)
+
+**Thứ tự hiển thị.** Dịch vụ khuyến nghị nhận `user_id` và `model`, sau đó trả về danh sách mã sản phẩm `parent_asin` đã xếp hạng.
+Catalog API cắt trang trước khi truy vấn PostgreSQL. Truy vấn dùng `WITH ORDINALITY` để đánh số
+vị trí và `ORDER BY` để trả sản phẩm đúng thứ tự. Ví dụ, trang chủ lấy 8 sản phẩm đầu.
+Khi mở **Xem thêm gợi ý**, trang đầu lấy các hạng 1–24 và trang tiếp theo lấy các hạng 25–48.
+Điểm đánh giá và giá bán chỉ dùng để hiển thị.
+
+**Đối chiếu lịch sử.** Danh sách hồ sơ đến từ bảng ánh xạ người dùng của LightGCN qua
+`/api/auth/users`. API `/api/recommendations/history` lấy các tương tác trong tập huấn luyện
+LightGCN và giữ thứ tự dòng của từng hồ sơ. Khi đổi mô hình, chỉ hàng gợi ý thay đổi.
+Hàng lịch sử là mốc đối chiếu chung, không thể hiện ngày mua hay giá tại thời điểm mua.
+
+### Huấn luyện và suy luận
+
+Các [notebook](ml/notebook/) huấn luyện mô hình ngoại tuyến. Khi khởi động, dịch vụ khuyến nghị
+nạp các [tệp đã huấn luyện](ml/artifacts/) một lần vào bộ nhớ của tiến trình. Mỗi yêu cầu
+tính lại thứ hạng cho hồ sơ và mô hình được chọn. Các tập validation và test dành cho đánh giá ngoại tuyến.
+
+| Mô hình | Cách tính điểm | Sản phẩm đã tương tác |
+| --- | --- | --- |
+| LightGCN | Tính tích vô hướng giữa vector người dùng và từng vector sản phẩm. | Loại các sản phẩm đã có trong tập huấn luyện của hồ sơ. |
+| SASRecText | Dùng cơ chế tự chú ý để mã hóa chuỗi tương tác, kết hợp biểu diễn văn bản BLaIR của sản phẩm. | Cấu hình hiện tại cho phép gợi ý lại (`exclude_history=False`). |
+| GRU4Rec-style | Dùng mạng GRU để mã hóa tối đa 50 tương tác gần nhất trong dữ liệu huấn luyện và chấm điểm ứng viên. | Cho phép gợi ý lại. |
+
+Vì mỗi mô hình xử lý lịch sử khác nhau, một sản phẩm từng tương tác có thể xuất hiện lại
+khi chọn SASRecText hoặc GRU4Rec-style. Catalog API giữ nguyên kết quả của từng mô hình.
+
+### Phạm vi mô phỏng
+
+Chọn hồ sơ là thao tác mô phỏng đăng nhập. Mọi khách truy cập đều có thể chọn một hồ sơ
+và xem lịch sử tương ứng. Giỏ hàng, danh sách yêu thích và đơn hàng mô phỏng được lưu theo
+hồ sơ trong `localStorage` của trình duyệt. Các thao tác này không phát sinh thanh toán
+hay cập nhật mô hình.
+
+## Chạy thử bản production trên máy
+
+Để gửi link cho người khác, xem [Chia sẻ demo tạm thời hoặc triển khai lên VPS](docs/DUA_DEMO_LEN_VPS.md).
+
+Dùng Docker Compose hỗ trợ `!reset` và `!override`. Chuẩn bị `backend/.env` theo
+`backend/.env.example` và giữ 11 tệp mô hình được liệt kê trong `compose.prod.yaml`.
+Hai chế độ dùng chung volume PostgreSQL nên chỉ chạy một chế độ tại một thời điểm.
+Nếu dùng volume mới, khởi động riêng `db` và khôi phục dữ liệu trước. API chỉ sẵn sàng khi có sản phẩm.
+
+Từ thư mục gốc, chạy trong PowerShell
+
+```powershell
+$prod = @('--env-file', 'backend/.env', '-f', 'compose.yaml', '-f', 'compose.prod.yaml')
+docker compose @prod up -d --build --wait
+docker compose @prod ps
+```
+
+Mở [trang demo](http://127.0.0.1:8080) và chọn hồ sơ ở [trang đăng nhập](http://127.0.0.1:8080/login).
+Nginx phục vụ React và chuyển tiếp `/api/`. Chỉ cổng 8080 trên máy cục bộ được mở.
+Cả ba mô hình phải nạp xong trước khi giao diện khởi động.
+
+Để quay lại Vite, chạy `docker compose @prod down` trong cùng cửa sổ rồi làm theo phần bên dưới.
+Giữ nguyên volume dữ liệu bằng cách tránh tùy chọn `-v`.
+
+Khi đưa lên VPS, cấu hình tên miền và HTTPS ở proxy phía trước cổng 8080.
+Nginx đang giới hạn API ở 20 yêu cầu/giây theo IP, cho phép thêm 40 yêu cầu tức thời.
+Nếu proxy che IP khách, hãy chuyển giới hạn ra proxy ngoài để tránh dùng chung hạn mức.
+
+## Chạy khi phát triển
 
 Cần có Python, Node.js và Docker Desktop. Chạy các lệnh sau bằng PowerShell
 tại thư mục gốc dự án.
 
 **1. Khởi động các service**
 
-Tạo `backend/.env` từ `.env.example` nếu chưa có, đặt `POSTGRES_PASSWORD` và
-`RECOMMENDATION_DEMO_ENABLED=true` để chọn hồ sơ demo. Giữ nguyên file `.env` đã có.
+Nếu chưa có `backend/.env`, sao chép `backend/.env.example` và đặt `POSTGRES_PASSWORD`.
 Mở Docker Desktop rồi chạy:
 
 ```powershell
@@ -104,19 +156,12 @@ npm.cmd run dev
 
 Truy cập **http://127.0.0.1:5173**. Tài liệu API: http://127.0.0.1:8000/docs.
 
-Docker tự chạy `backend/schema.sql` khi khởi tạo volume PostgreSQL mới.
-Schema tạo ba bảng `products`, `users`, `reviews`, cùng khóa ngoại và index.
-Database local đã nạp 2.766.656 user và 4.624.614 review ngày 04/12/2026.
-Một dòng có `helpful_vote = -1` bị loại; không có review thiếu sản phẩm tương ứng.
-Volume đã có dữ liệu không tự chạy lại script khởi tạo. Đổi quy tắc phân nhóm cần
-cập nhật biểu thức cột trong database hiện có. Đổi `.env` cần khởi động lại API.
+Docker chạy [schema.sql](backend/schema.sql) khi tạo volume mới. Tệp này chỉ tạo bảng và chỉ mục.
+Bản sao từ Git chưa có dữ liệu PostgreSQL và công cụ nhập dữ liệu gốc. Hãy khôi phục bản sao lưu
+theo [hướng dẫn chuyển dữ liệu](docs/DUA_DEMO_LEN_VPS.md). Bộ dữ liệu demo gồm 25.612 sản phẩm,
+trong đó có 85 sản phẩm bổ sung để phủ đủ danh sách ứng viên của SASRecText.
 
-**Dữ liệu cần có:** PostgreSQL phải có bảng `products` và dữ liệu sản phẩm.
-Metadata lớn không được lưu trên Git. Hiện thiếu `backend/import_products.py`,
-nên bản clone mới chưa có công cụ nhập dữ liệu; cần khôi phục công cụ này hoặc
-khôi phục cơ sở dữ liệu đã có. Giữ đầy đủ bộ tệp LightGCN trong `ml/artifacts/lightgcn/` và `best.pt`, `histories.json` trong `ml/artifacts/sasrectext/`. GRU4Rec-style cần `best_model.pt`, `item_mapping.json`, `data_config.json`, `train.parquet` trong `ml/artifacts/gru4rec-style/`. History được dựng từ train, gồm target cuối đã quan sát, tối đa 50 item. SASRecText không dùng `observed_histories.json` khi phục vụ. Hai file history/checkpoint phải cùng phiên bản. Catalog hiện có 25.612 sản phẩm sau khi bổ sung 85 metadata cho SASRecText.
-
-## Chạy Python local và kiểm thử
+## Chạy Python cục bộ
 
 ```powershell
 python -m venv .venv
@@ -134,19 +179,6 @@ Mở hai terminal tại gốc repo:
 .\.venv\Scripts\python -m uvicorn backend.app.main:app --port 8000
 ```
 
-## Dữ liệu review
-
-Dữ liệu đã nhập nằm trong bảng `reviews`, định danh bằng `review_id`.
-Script `backend/import_reviews.py` hiện đã bị xóa. Bảng không còn khóa chống nhập lại dòng nguồn;
-nhập lại cùng dữ liệu có thể tạo review trùng. Các báo cáo import cũ nằm trong `work/review-import/`.
-
-## Tính khuyến nghị
-
-Service nạp ba mô hình cùng mapping và lịch sử train một lần vào bộ nhớ. SASRecText dùng kiến trúc từ notebook, vector BLaIR trong checkpoint và bảng ứng viên sau adaptor tính sẵn ở chế độ eval. Mỗi request
-xếp hạng lại bằng model; không lưu kết quả theo user. Backend chỉ phân trang và
-ghép metadata từ PostgreSQL, giữ nguyên thứ tự trả về.
-Thay artifact khi service đã dừng, rồi khởi động lại để nạp bộ mới.
-
 ## Kiểm tra
 
 Trong `frontend/`:
@@ -163,20 +195,13 @@ Tại thư mục gốc:
 .\.venv\Scripts\python -m pytest services/recommendation/tests
 ```
 
-Kiểm thử PostgreSQL cần `TEST_DATABASE_URL`; dữ liệu thử nằm trong bảng tạm.
-Kiểm thử importer sản phẩm được đánh dấu bỏ qua vì hiện thiếu công cụ nhập dữ liệu.
-
-## Phạm vi demo
-
-Chưa có thanh toán, đăng nhập xác thực hoặc cập nhật mô hình theo lượt xem mới.
-Khi đưa website lên môi trường công khai, tắt `RECOMMENDATION_DEMO_ENABLED`.
+Đặt `TEST_DATABASE_URL` để chạy kiểm thử tích hợp PostgreSQL. Các kiểm thử này dùng bảng tạm.
+Playwright dùng Chrome và API giả lập. Khi kiểm tra tích hợp trên bản chạy thật, chọn cùng một hồ sơ,
+đổi lần lượt ba mô hình và đối chiếu thứ tự sản phẩm giữa trang chủ và trang gợi ý.
 
 ## Tài liệu thiết kế
 
-[Kiến trúc microservices và vận hành](docs/MICROSERVICES.md).
-
-[Xem phân tích và thiết kế hệ thống](docs/PHAN_TICH_THIET_KE_HE_THONG.md): nghiệp vụ, kiến trúc, dữ liệu, API, sơ đồ luồng và các phần chưa hoàn thiện.
-
-[Sơ đồ luồng API](docs/LUONG_API.md): thời điểm gọi và vai trò của từng endpoint.
-
-[Phân tích cơ sở dữ liệu](docs/PHAN_TICH_CO_SO_DU_LIEU.md): thiết kế products, users, reviews và trạng thái nhập dữ liệu.
+- [Ranh giới dịch vụ và vận hành](docs/MICROSERVICES.md)
+- [Luồng API theo chức năng](docs/LUONG_API.md)
+- [Phân tích cơ sở dữ liệu](docs/PHAN_TICH_CO_SO_DU_LIEU.md)
+- [Phân tích và thiết kế ban đầu](docs/PHAN_TICH_THIET_KE_HE_THONG.md) có một số luồng cũ để đối chiếu với kiến trúc hiện tại.

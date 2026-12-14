@@ -17,9 +17,12 @@ export const popularItems = [product,
 
 /** Đầu vào: page Playwright. Đầu ra: đăng ký API giả lập dùng chung cho các nhóm test. */
 export async function mockApi(page: Page) {
-  await page.route('**/api/{recommendations,auth}**', route => route.fulfill({ json:
-    route.request().url().includes('/auth/settings') ? { enabled: false }
-      : { items: popularItems, strategy: null, reason: 'guest' } }));
+  await page.route('**/api/auth/users?**', route => route.fulfill({ json: {
+    users: ['known', 'other'], total: 2, next_offset: null,
+  } }));
+  await page.route('**/api/recommendations?**', route => route.fulfill({ json: {
+    items: popularItems, strategy: 'lightgcn', reason: 'known_user', has_more: false,
+  } }));
   await page.route('**/api/recommendations/history?**', route => route.fulfill({ json: {
     items: [], page: 1, page_size: 10, total: 0, total_pages: 0,
   } }));

@@ -8,15 +8,14 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.app.core.db import get_connection
-from backend.app.recommendations import router, service
+from backend.app.recommendations import service
 from backend.app.recommendations.client import ModelUnavailable
 
 
 @pytest.fixture
-def history_client(monkeypatch):
-    """Đầu vào: không có DB; đầu ra: client với demo bật và dependency kết nối được thay thế."""
+def history_client():
+    """Đầu vào: không có DB; đầu ra: client dùng kết nối giả."""
     app.dependency_overrides[get_connection] = lambda: None
-    monkeypatch.setattr(router, 'recommendation_demo_enabled', lambda: True)
     with TestClient(app) as client:
         yield client
 
@@ -62,17 +61,14 @@ def test_history_empty_out_of_range_and_unknown_profile(history_client, monkeypa
     fetch.assert_not_called()
 
 
-def test_history_validation_disabled_demo_and_service_failure(history_client, monkeypatch):
+def test_history_validation_and_service_failure(history_client, monkeypatch):
     """Đầu vào: request lỗi hoặc service lỗi; đầu ra: không gọi thừa service và trả mã lỗi chung."""
     loader = Mock(side_effect=ModelUnavailable('private artifact path'))
     monkeypatch.setattr(service, 'get_user_history', loader)
     for query in ('', 'user_id=', 'user_id=a%20b', 'user_id=known&limit=0', 'user_id=known&limit=51',
                   'user_id=known&page=0', 'user_id=known&page=1000001'):
         assert history_client.get('/api/recommendations/history?' + query).status_code == 422
-    monkeypatch.setattr(router, 'recommendation_demo_enabled', lambda: False)
-    assert history_client.get('/api/recommendations/history?user_id=known').status_code == 403
     loader.assert_not_called()
-    monkeypatch.setattr(router, 'recommendation_demo_enabled', lambda: True)
     response = history_client.get('/api/recommendations/history?user_id=known')
     assert response.status_code == 503
     assert response.json() == {'detail': 'Recommendation model unavailable'}

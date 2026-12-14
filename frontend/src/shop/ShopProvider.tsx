@@ -33,7 +33,6 @@ export function money(cents: number): string {
 /** Đầu vào: children và hồ sơ hiện tại. Đầu ra: kho mua sắm tách biệt khi đổi hồ sơ. */
 export function ShopProvider({ children }: { children: ReactNode }) {
   const profile = useDemoProfile();
-  if (profile.loading) return <div className="container status-panel" role="status">Đang tải cửa hàng…</div>;
   const owner = profile.userId || 'guest';
   return <ProfileShop key={owner} storageKey={`gameshelf-shop-v1:${owner}`}>{children}</ProfileShop>;
 }
